@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Projects Section</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
+    <link rel="stylesheet" href="/styles.css">
+    <style>
+        /* Airtable/Coda-inspired UI style */
+        .project-card {
+            background: #ffffff;
+            border: 1px solid transparent;
+            border-image: linear-gradient(to right, #3B82F6, #10B981) 1;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+            padding: 16px;
+        }
+        .project-card:hover {
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            transform: translateY(-2px);
+        }
+        .progress-bar {
+            height: 12px;
+            background: #E5E7EB;
+            border-radius: 9999px;
+            overflow: hidden;
+        }
+        .progress-bar-inner {
+            height: 100%;
+            transition: width 0.3s ease;
+        }
+        .progress-bar-inner.low { background: linear-gradient(to right, #3B82F6, #4F46E5); }
+        .progress-bar-inner.high { background: linear-gradient(to right, #10B981, #059669); }
+        .btn-primary {
+            background: linear-gradient(to right, #3B82F6, #4F46E5);
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+        .btn-primary:hover {
+            background: linear-gradient(to right, #4F46E5, #4338CA);
+        }
+        .btn-secondary {
+            background: linear-gradient(to right, #E5E7EB, #D1D5DB);
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+        .btn-secondary:hover {
+            background: linear-gradient(to right, #D1D5DB, #B9C1CC);
+        }
+        .btn-icon {
+            border-radius: 50%;
+            padding: 6px;
+            transition: all 0.2s ease;
+        }
+        .btn-icon.edit { background: #DBEAFE; }
+        .btn-icon.edit:hover { background: #BFDBFE; }
+        .btn-icon.delete { background: #FEE2E2; }
+        .btn-icon.delete:hover { background: #FECACA; }
+        .modal-header {
+            border-bottom: 2px solid #3B82F6;
+        }
+        input, select, textarea {
+            border: 1px solid #E0E7FF;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+        }
+        input:focus, select:focus, textarea:focus {
+            border-color: #3B82F6;
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans">
+    <div id="projectsSection" class="section p-4">
+        <!-- Projects Section -->
+        <div id="projectsList" class="bg-white rounded-xl shadow-md p-6 animate-card">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-bold text-gray-900">Projects</h2>
+                <button id="openNewProjectModal" class="btn-primary text-white font-medium py-2 px-4 rounded-lg flex items-center">
+                    <i data-feather="plus" class="mr-2 w-4 h-4"></i> Add New Project
+                </button>
+            </div>
+            <p class="text-gray-600 mb-6 text-sm">Track project progress, assign tasks, and monitor deadlines.</p>
+            <!-- Filters and Search -->
+            <div class="flex flex-wrap items-center justify-between mb-6 gap-4">
+                <div class="flex items-center space-x-2">
+                    <span class="text-sm font-medium text-gray-700">Filter by:</span>
+                    <select id="teamFilter" class="border border-indigo-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="">All Teams</option>
+                        <option value="team-a">Team A</option>
+                        <option value="team-b">Team B</option>
+                        <option value="team-c">Team C</option>
+                        <option value="team-d">Team D</option>
+                    </select>
+                    <select id="progressFilter" class="border border-indigo-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="">All Progress</option>
+                        <option value="0-50">0-50%</option>
+                        <option value="51-100">51-100%</option>
+                    </select>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <input type="text" id="searchInput" placeholder="Search projects..." class="border border-indigo-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <button id="clearFilters" class="btn-secondary text-gray-700 px-3 py-1.5 rounded-lg text-sm">Clear</button>
+                </div>
+            </div>
+            <!-- Grid View -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="projectsListBody">
+                <!-- Cards will be populated here -->
+            </div>
+        </div>
+
+        <!-- New/Edit Project Modal -->
+        <div id="projectModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center transition-opacity duration-300 z-[999998]" style="display: none;">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-[358px] sm:max-w-[410px] md:max-w-[461px] p-2 sm:p-3 transform transition-all duration-300 z-[999999]">
+                <div class="flex items-center justify-between mb-1 sm:mb-2 modal-header">
+                    <h2 class="text-2xs sm:text-base font-bold text-gray-900" id="modalTitle">Add Project</h2>
+                    <button class="text-gray-500 hover:text-gray-700 text-lg sm:text-xl font-semibold" id="closeModal">&times;</button>
+                </div>
+                <div class="mb-1 sm:mb-2">
+                    <form id="projectForm">
+                        <div class="mb-1 sm:mb-2">
+                            <label class="block text-2xs sm:text-xs font-medium text-gray-700 mb-0.5 sm:mb-1" for="projectName">Project Name</label>
+                            <input type="text" id="projectName" class="w-full border border-indigo-200 rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-2xs sm:text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Enter project name" required>
+                        </div>
+                        <div class="mb-1 sm:mb-2">
+                            <label class="block text-2xs sm:text-xs font-medium text-gray-700 mb-0.5 sm:mb-1" for="projectDeadline">Deadline</label>
+                            <input type="date" id="projectDeadline" class="w-24 sm:w-32 border border-indigo-200 rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-2xs sm:text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                        </div>
+                        <div class="mb-1 sm:mb-2">
+                            <label class="block text-2xs sm:text-xs font-medium text-gray-700 mb-0.5 sm:mb-1" for="projectProgress">Progress (%)</label>
+                            <input type="number" id="projectProgress" class="w-24 sm:w-32 border border-indigo-200 rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-2xs sm:text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="0-100" min="0" max="100" required>
+                        </div>
+                        <div class="mb-1 sm:mb-2">
+                            <label class="block text-2xs sm:text-xs font-medium text-gray-700 mb-0.5 sm:mb-1" for="assignedTeam">Assigned Team</label>
+                            <select id="assignedTeam" class="w-full border border-indigo-200 rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-2xs sm:text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                                <option value="">Select team</option>
+                                <option value="team-a">Team A</option>
+                                <option value="team-b">Team B</option>
+                                <option value="team-c">Team C</option>
+                                <option value="team-d">Team D</option>
+                            </select>
+                        </div>
+                        <div class="mb-1 sm:mb-2">
+                            <label class="block text-2xs sm:text-xs font-medium text-gray-700 mb-0.5 sm:mb-1" for="projectNotes">Notes (Optional)</label>
+                            <textarea id="projectNotes" class="w-full border border-indigo-200 rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-2xs sm:text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Enter additional notes..."></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="flex justify-end space-x-1 sm:space-x-2">
+                    <button type="button" class="btn-secondary text-gray-800 font-medium py-0.5 sm:py-1 px-2 sm:px-3 rounded-lg text-2xs sm:text-xs" id="cancelModal">Cancel</button>
+                    <button type="submit" class="btn-primary text-white font-medium py-0.5 sm:py-1 px-2 sm:px-3 rounded-lg text-2xs sm:text-xs" form="projectForm" id="saveModal">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Feather icons
+        feather.replace();
+
+        // Modal and form elements
+        const modal = document.getElementById('projectModal');
+        const form = document.getElementById('projectForm');
+        const nameInput = document.getElementById('projectName');
+        const deadlineInput = document.getElementById('projectDeadline');
+        const progressInput = document.getElementById('projectProgress');
+        const teamSelect = document.getElementById('assignedTeam');
+        const notesTextarea = document.getElementById('projectNotes');
+        const teamFilter = document.getElementById('teamFilter');
+        const progressFilter = document.getElementById('progressFilter');
+        const searchInput = document.getElementById('searchInput');
+        const clearFilters = document.getElementById('clearFilters');
+        let isEditMode = false;
+        let currentProjectId = null;
+
+        // Mock project data
+        const mockProjects = {
+            1: { id: 1, name: 'Website Redesign', deadline: '2025-12-01', progress: 75, team: 'team-a', notes: '' },
+            2: { id: 2, name: 'Mobile App Launch', deadline: '2025-11-15', progress: 90, team: 'team-b', notes: 'Prepare for stakeholder demo.' }
+        };
+        let nextProjectId = 3;
+
+        // Mock teams data
+        const mockTeams = {
+            'team-a': { name: 'Team A' },
+            'team-b': { name: 'Team B' },
+            'team-c': { name: 'Team C' },
+            'team-d': { name: 'Team D' }
+        };
+
+        // Filter and search projects
+        function getFilteredProjects() {
+            const searchTerm = searchInput.value.toLowerCase();
+            const teamFilterValue = teamFilter.value;
+            const progressFilterValue = progressFilter.value;
+
+            return Object.values(mockProjects).filter(project => {
+                const matchesSearch = project.name.toLowerCase().includes(searchTerm) ||
+                                     project.notes.toLowerCase().includes(searchTerm);
+                const matchesTeam = !teamFilterValue || project.team === teamFilterValue;
+                let matchesProgress = true;
+                if (progressFilterValue === '0-50') {
+                    matchesProgress = project.progress >= 0 && project.progress <= 50;
+                } else if (progressFilterValue === '51-100') {
+                    matchesProgress = project.progress > 50 && project.progress <= 100;
+                }
+                return matchesSearch && matchesTeam && matchesProgress;
+            });
+        }
+
+        // Render project card
+        function renderProjectCard(project) {
+            return `
+                <div class="project-card" data-project-id="${project.id}">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-medium text-gray-900 text-sm mb-2">${project.name}</h3>
+                        <div class="flex space-x-1">
+                            <button class="btn-icon edit text-indigo-600 hover:text-indigo-700">
+                                <i data-feather="edit" class="w-4 h-4"></i>
+                            </button>
+                            <button class="btn-icon delete text-red-600 hover:text-red-700">
+                                <i data-feather="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-600 mb-2">Deadline: ${project.deadline}</p>
+                    <div class="progress-bar mb-2">
+                        <div class="progress-bar-inner ${project.progress >= 80 ? 'high' : 'low'}" style="width: ${project.progress}%"></div>
+                    </div>
+                    <p class="text-xs text-gray-600">${project.progress}% Complete • Assigned to ${mockTeams[project.team]?.name || 'Unassigned'}</p>
+                </div>
+            `;
+        }
+
+        // Refresh projects grid
+        function refreshProjectsGrid() {
+            const listBody = document.getElementById('projectsListBody');
+            const filteredProjects = getFilteredProjects();
+            listBody.innerHTML = filteredProjects.map(project => renderProjectCard(project)).join('');
+            if (filteredProjects.length === 0) {
+                listBody.innerHTML = `
+                    <div class="col-span-full flex flex-col items-center justify-center py-8 text-center">
+                        <i data-feather="alert-circle" class="w-12 h-12 text-gray-300 mb-3"></i>
+                        <h3 class="text-base font-semibold text-gray-900 mb-1">No projects found</h3>
+                        <p class="text-gray-600 text-sm">Try adjusting your filters.</p>
+                    </div>
+                `;
+            }
+            feather.replace();
+        }
+
+        // Open modal
+        function openModal(editData = null) {
+            isEditMode = !!editData;
+            currentProjectId = editData ? editData.id : null;
+            document.getElementById('modalTitle').textContent = isEditMode ? 'Edit Project' : 'Add Project';
+            form.reset();
+            if (isEditMode) {
+                nameInput.value = editData.name;
+                deadlineInput.value = editData.deadline;
+                progressInput.value = editData.progress;
+                teamSelect.value = editData.team;
+                notesTextarea.value = editData.notes || '';
+            }
+            modal.style.display = 'flex';
+            setTimeout(() => modal.classList.add('show'), 10);
+        }
+
+        // Close modal
+        function closeModal() {
+            modal.classList.remove('show');
+            setTimeout(() => modal.style.display = 'none', 300);
+            isEditMode = false;
+            currentProjectId = null;
+        }
+
+        // Submit form
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const formData = {
+                id: isEditMode ? currentProjectId : nextProjectId,
+                name: nameInput.value,
+                deadline: deadlineInput.value,
+                progress: parseInt(progressInput.value),
+                team: teamSelect.value,
+                notes: notesTextarea.value
+            };
+            if (!formData.name || !formData.deadline || !formData.team || isNaN(formData.progress)) {
+                Toastify({ text: 'Please fill all required fields', style: { background: '#EF4444' } }).showToast();
+                return;
+            }
+            if (formData.progress < 0 || formData.progress > 100) {
+                Toastify({ text: 'Progress must be between 0 and 100', style: { background: '#EF4444' } }).showToast();
+                return;
+            }
+            if (isEditMode) {
+                mockProjects[currentProjectId] = formData;
+            } else {
+                mockProjects[nextProjectId] = formData;
+                nextProjectId++;
+            }
+            Toastify({ text: isEditMode ? 'Project updated!' : 'Project added!', style: { background: '#10B981' } }).showToast();
+            closeModal();
+            refreshProjectsGrid();
+        });
+
+        // Delegated events
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('#openNewProjectModal')) {
+                openModal();
+            }
+            if (e.target.closest('.btn-icon.edit')) {
+                const card = e.target.closest('[data-project-id]');
+                const id = card.dataset.projectId;
+                const p = mockProjects[id];
+                if (p) {
+                    p.id = id;
+                    openModal(p);
+                }
+            }
+            if (e.target.closest('.btn-icon.delete')) {
+                const card = e.target.closest('[data-project-id]');
+                if (confirm('Delete this project?')) {
+                    delete mockProjects[card.dataset.projectId];
+                    Toastify({ text: 'Project deleted', style: { background: '#10B981' } }).showToast();
+                    refreshProjectsGrid();
+                }
+            }
+            if (e.target.closest('#closeModal') || e.target.closest('#cancelModal')) {
+                closeModal();
+            }
+        });
+
+        // Escape key to close modal
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal.style.display === 'flex') closeModal();
+        });
+
+        // Filter and search listeners
+        teamFilter.addEventListener('change', refreshProjectsGrid);
+        progressFilter.addEventListener('change', refreshProjectsGrid);
+        searchInput.addEventListener('input', refreshProjectsGrid);
+        clearFilters.addEventListener('click', () => {
+            teamFilter.value = '';
+            progressFilter.value = '';
+            searchInput.value = '';
+            refreshProjectsGrid();
+        });
+
+        // Initialize
+        refreshProjectsGrid();
+    </script>
+</body>
+</html>

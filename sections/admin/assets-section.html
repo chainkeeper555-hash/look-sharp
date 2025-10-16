@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Assets Section</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
+    <link rel="stylesheet" href="/styles.css">
+    <style>
+        /* Notion-inspired UI style */
+        .asset-card {
+            background: #ffffff;
+            border: 1px solid #E5E7EB;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+            padding: 16px;
+        }
+        .asset-card:hover {
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            transform: translateY(-2px);
+        }
+        .status-badge {
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+            text-transform: uppercase;
+        }
+        .status-badge.available { background: #ECFDF5; color: #34D399; }
+        .status-badge.in-use { background: #DBEAFE; color: #3B82F6; }
+        .status-badge.expired { background: #FEE2E2; color: #EF4444; }
+        .status-badge.maintenance { background: #FEF3C7; color: #FBBF24; }
+        .btn-primary {
+            background: linear-gradient(to right, #3B82F6, #2563EB);
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+        .btn-primary:hover {
+            background: linear-gradient(to right, #2563EB, #1E40AF);
+        }
+        .btn-secondary {
+            background: linear-gradient(to right, #E5E7EB, #D1D5DB);
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+        .btn-secondary:hover {
+            background: linear-gradient(to right, #D1D5DB, #B9C1CC);
+        }
+        .btn-icon {
+            border-radius: 50%;
+            padding: 6px;
+            transition: all 0.2s ease;
+        }
+        .btn-icon.edit { background: #DBEAFE; }
+        .btn-icon.edit:hover { background: #BFDBFE; }
+        .btn-icon.delete { background: #FEE2E2; }
+        .btn-icon.delete:hover { background: #FECACA; }
+        .modal-header {
+            border-bottom: 2px solid #3B82F6;
+        }
+        input, select, textarea {
+            border: 1px solid #E5E7EB;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+        }
+        input:focus, select:focus, textarea:focus {
+            border-color: #3B82F6;
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans">
+    <div id="assetsSection" class="section p-4">
+        <!-- Assets Section -->
+        <div id="assetsList" class="bg-white rounded-xl shadow-md p-6 animate-card">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-bold text-gray-900">Assets</h2>
+                <button id="openNewAssetModal" class="btn-primary text-white font-medium py-2 px-4 rounded-lg flex items-center">
+                    <i data-feather="plus" class="mr-2 w-4 h-4"></i> Add Asset
+                </button>
+            </div>
+            <p class="text-gray-600 mb-6 text-sm">Manage company assets and resources.</p>
+            <!-- Filters and Search -->
+            <div class="flex flex-wrap items-center justify-between mb-6 gap-4">
+                <div class="flex items-center space-x-2">
+                    <span class="text-sm font-medium text-gray-700">Filter by:</span>
+                    <select id="typeFilter" class="border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">All Types</option>
+                        <option value="Hardware">Hardware</option>
+                        <option value="Software">Software</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <select id="statusFilter" class="border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">All Statuses</option>
+                        <option value="Available">Available</option>
+                        <option value="In Use">In Use</option>
+                        <option value="Expired">Expired</option>
+                        <option value="Maintenance">Maintenance</option>
+                    </select>
+                    <select id="assignedToFilter" class="border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">All Assignees</option>
+                        <option value="john-doe">John Doe</option>
+                        <option value="jane-smith">Jane Smith</option>
+                        <option value="bob-lee">Bob Lee</option>
+                        <option value="alice-johnson">Alice Johnson</option>
+                        <option value="charlie-brown">Charlie Brown</option>
+                    </select>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <input type="text" id="searchInput" placeholder="Search assets..." class="border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <button id="clearFilters" class="btn-secondary text-gray-700 px-3 py-1.5 rounded-lg text-sm">Clear</button>
+                </div>
+            </div>
+            <!-- Grid View -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="assetsListBody">
+                <!-- Cards will be populated here -->
+            </div>
+        </div>
+
+        <!-- New/Edit Asset Modal -->
+        <div id="assetModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center transition-opacity duration-300 z-[999998]" style="display: none;">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-[358px] sm:max-w-[410px] md:max-w-[461px] p-2 sm:p-3 transform transition-all duration-300 z-[999999]">
+                <div class="flex items-center justify-between mb-1 sm:mb-2 modal-header">
+                    <h2 class="text-2xs sm:text-base font-bold text-gray-900" id="modalTitle">Add Asset</h2>
+                    <button class="text-gray-500 hover:text-gray-700 text-lg sm:text-xl font-semibold" id="closeModal">&times;</button>
+                </div>
+                <div class="mb-1 sm:mb-2">
+                    <form id="assetForm">
+                        <div class="mb-1 sm:mb-2">
+                            <label class="block text-2xs sm:text-xs font-medium text-gray-700 mb-0.5 sm:mb-1" for="assetName">Asset Name</label>
+                            <input type="text" id="assetName" class="w-full border border-gray-200 rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-2xs sm:text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter asset name" required>
+                        </div>
+                        <div class="mb-1 sm:mb-2">
+                            <label class="block text-2xs sm:text-xs font-medium text-gray-700 mb-0.5 sm:mb-1" for="assetType">Type</label>
+                            <select id="assetType" class="w-full border border-gray-200 rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-2xs sm:text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                <option value="">Select asset type</option>
+                                <option value="Hardware">Hardware</option>
+                                <option value="Software">Software</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="mb-1 sm:mb-2">
+                            <label class="block text-2xs sm:text-xs font-medium text-gray-700 mb-0.5 sm:mb-1" for="assetStatus">Status</label>
+                            <select id="assetStatus" class="w-full border border-gray-200 rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-2xs sm:text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                <option value="Available">Available</option>
+                                <option value="In Use">In Use</option>
+                                <option value="Expired">Expired</option>
+                                <option value="Maintenance">Maintenance</option>
+                            </select>
+                        </div>
+                        <div class="mb-1 sm:mb-2">
+                            <label class="block text-2xs sm:text-xs font-medium text-gray-700 mb-0.5 sm:mb-1" for="assignedTo">Assigned To</label>
+                            <select id="assignedTo" class="w-full border border-gray-200 rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-2xs sm:text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                <option value="">Select assignee</option>
+                                <option value="john-doe">John Doe</option>
+                                <option value="jane-smith">Jane Smith</option>
+                                <option value="bob-lee">Bob Lee</option>
+                                <option value="alice-johnson">Alice Johnson</option>
+                                <option value="charlie-brown">Charlie Brown</option>
+                            </select>
+                        </div>
+                        <div class="mb-1 sm:mb-2">
+                            <label class="block text-2xs sm:text-xs font-medium text-gray-700 mb-0.5 sm:mb-1" for="assetNotes">Notes (Optional)</label>
+                            <textarea id="assetNotes" class="w-full border border-gray-200 rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-2xs sm:text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter additional notes..."></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="flex justify-end space-x-1 sm:space-x-2">
+                    <button type="button" class="btn-secondary text-gray-800 font-medium py-0.5 sm:py-1 px-2 sm:px-3 rounded-lg text-2xs sm:text-xs" id="cancelModal">Cancel</button>
+                    <button type="submit" class="btn-primary text-white font-medium py-0.5 sm:py-1 px-2 sm:px-3 rounded-lg text-2xs sm:text-xs" form="assetForm" id="saveModal">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Feather icons
+        feather.replace();
+
+        // Modal and form elements
+        const modal = document.getElementById('assetModal');
+        const form = document.getElementById('assetForm');
+        const nameInput = document.getElementById('assetName');
+        const typeSelect = document.getElementById('assetType');
+        const statusSelect = document.getElementById('assetStatus');
+        const assignedToSelect = document.getElementById('assignedTo');
+        const notesTextarea = document.getElementById('assetNotes');
+        const typeFilter = document.getElementById('typeFilter');
+        const statusFilter = document.getElementById('statusFilter');
+        const assignedToFilter = document.getElementById('assignedToFilter');
+        const searchInput = document.getElementById('searchInput');
+        const clearFilters = document.getElementById('clearFilters');
+        let isEditMode = false;
+        let currentAssetId = null;
+
+        // Mock asset data
+        const mockAssets = {
+            1: { id: 1, name: 'Laptop Model X', type: 'Hardware', status: 'Available', assignedTo: 'john-doe', notes: '' },
+            2: { id: 2, name: 'Software License Y', type: 'Software', status: 'Expired', assignedTo: 'jane-smith', notes: 'License expired, needs renewal.' }
+        };
+        let nextAssetId = 3;
+
+        // Mock assignees data
+        const mockMembers = {
+            'john-doe': { name: 'John Doe' },
+            'jane-smith': { name: 'Jane Smith' },
+            'bob-lee': { name: 'Bob Lee' },
+            'alice-johnson': { name: 'Alice Johnson' },
+            'charlie-brown': { name: 'Charlie Brown' }
+        };
+
+        // Filter and search assets
+        function getFilteredAssets() {
+            const searchTerm = searchInput.value.toLowerCase();
+            const typeFilterValue = typeFilter.value;
+            const statusFilterValue = statusFilter.value;
+            const assignedToFilterValue = assignedToFilter.value;
+
+            return Object.values(mockAssets).filter(asset => {
+                const matchesSearch = asset.name.toLowerCase().includes(searchTerm) ||
+                                     asset.notes.toLowerCase().includes(searchTerm);
+                const matchesType = !typeFilterValue || asset.type === typeFilterValue;
+                const matchesStatus = !statusFilterValue || asset.status === statusFilterValue;
+                const matchesAssignedTo = !assignedToFilterValue || asset.assignedTo === assignedToFilterValue;
+                return matchesSearch && matchesType && matchesStatus && matchesAssignedTo;
+            });
+        }
+
+        // Render asset card
+        function renderAssetCard(asset) {
+            const statusClass = asset.status.toLowerCase().replace(' ', '-');
+            return `
+                <div class="asset-card" data-asset-id="${asset.id}">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-medium text-gray-900 text-sm mb-2">${asset.name}</h3>
+                        <div class="flex space-x-1">
+                            <button class="btn-icon edit text-blue-600 hover:text-blue-700">
+                                <i data-feather="edit" class="w-4 h-4"></i>
+                            </button>
+                            <button class="btn-icon delete text-red-600 hover:text-red-700">
+                                <i data-feather="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-600 mb-1">Type: ${asset.type}</p>
+                    <p class="text-xs text-gray-600 mb-1">
+                        <span class="status-badge ${statusClass}">${asset.status}</span>
+                    </p>
+                    <p class="text-xs text-gray-600">Assigned to: ${mockMembers[asset.assignedTo]?.name || 'Unassigned'}</p>
+                </div>
+            `;
+        }
+
+        // Refresh assets grid
+        function refreshAssetsGrid() {
+            const listBody = document.getElementById('assetsListBody');
+            const filteredAssets = getFilteredAssets();
+            listBody.innerHTML = filteredAssets.map(asset => renderAssetCard(asset)).join('');
+            if (filteredAssets.length === 0) {
+                listBody.innerHTML = `
+                    <div class="col-span-full flex flex-col items-center justify-center py-8 text-center">
+                        <i data-feather="alert-circle" class="w-12 h-12 text-gray-300 mb-3"></i>
+                        <h3 class="text-base font-semibold text-gray-900 mb-1">No assets found</h3>
+                        <p class="text-gray-600 text-sm">Try adjusting your filters.</p>
+                    </div>
+                `;
+            }
+            feather.replace();
+        }
+
+        // Open modal
+        function openModal(editData = null) {
+            isEditMode = !!editData;
+            currentAssetId = editData ? editData.id : null;
+            document.getElementById('modalTitle').textContent = isEditMode ? 'Edit Asset' : 'Add Asset';
+            form.reset();
+            if (isEditMode) {
+                nameInput.value = editData.name;
+                typeSelect.value = editData.type;
+                statusSelect.value = editData.status;
+                assignedToSelect.value = editData.assignedTo;
+                notesTextarea.value = editData.notes || '';
+            }
+            modal.style.display = 'flex';
+            setTimeout(() => modal.classList.add('show'), 10);
+        }
+
+        // Close modal
+        function closeModal() {
+            modal.classList.remove('show');
+            setTimeout(() => modal.style.display = 'none', 300);
+            isEditMode = false;
+            currentAssetId = null;
+        }
+
+        // Submit form
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const formData = {
+                id: isEditMode ? currentAssetId : nextAssetId,
+                name: nameInput.value,
+                type: typeSelect.value,
+                status: statusSelect.value,
+                assignedTo: assignedToSelect.value,
+                notes: notesTextarea.value
+            };
+            if (!formData.name || !formData.type || !formData.status || !formData.assignedTo) {
+                Toastify({ text: 'Please fill all required fields', style: { background: '#EF4444' } }).showToast();
+                return;
+            }
+            if (isEditMode) {
+                mockAssets[currentAssetId] = formData;
+            } else {
+                mockAssets[nextAssetId] = formData;
+                nextAssetId++;
+            }
+            Toastify({ text: isEditMode ? 'Asset updated!' : 'Asset added!', style: { background: '#34D399' } }).showToast();
+            closeModal();
+            refreshAssetsGrid();
+        });
+
+        // Delegated events
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('#openNewAssetModal')) {
+                openModal();
+            }
+            if (e.target.closest('.btn-icon.edit')) {
+                const card = e.target.closest('[data-asset-id]');
+                const id = card.dataset.assetId;
+                const a = mockAssets[id];
+                if (a) {
+                    a.id = id;
+                    openModal(a);
+                }
+            }
+            if (e.target.closest('.btn-icon.delete')) {
+                const card = e.target.closest('[data-asset-id]');
+                if (confirm('Delete this asset?')) {
+                    delete mockAssets[card.dataset.assetId];
+                    Toastify({ text: 'Asset deleted', style: { background: '#34D399' } }).showToast();
+                    refreshAssetsGrid();
+                }
+            }
+            if (e.target.closest('#closeModal') || e.target.closest('#cancelModal')) {
+                closeModal();
+            }
+        });
+
+        // Escape key to close modal
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal.style.display === 'flex') closeModal();
+        });
+
+        // Filter and search listeners
+        typeFilter.addEventListener('change', refreshAssetsGrid);
+        statusFilter.addEventListener('change', refreshAssetsGrid);
+        assignedToFilter.addEventListener('change', refreshAssetsGrid);
+        searchInput.addEventListener('input', refreshAssetsGrid);
+        clearFilters.addEventListener('click', () => {
+            typeFilter.value = '';
+            statusFilter.value = '';
+            assignedToFilter.value = '';
+            searchInput.value = '';
+            refreshAssetsGrid();
+        });
+
+        // Initialize
+        refreshAssetsGrid();
+    </script>
+</body>
+</html>

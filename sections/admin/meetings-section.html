@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meetings Calendar</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/rrule@2.8.1/dist/es5/rrule.min.js"></script>
+    <style>
+        /* Custom styles for wider calendar and compact modal */
+        #calendar {
+            min-height: 300px;
+            font-size: 0.85rem;
+            max-width: 90vw;
+            margin: 0 auto;
+        }
+        .fc .fc-toolbar-title {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+        .fc .fc-button {
+            padding: 0.3rem 0.6rem;
+            font-size: 0.75rem;
+        }
+        .fc .fc-daygrid-day-number {
+            font-size: 0.9rem;
+        }
+        .fc .fc-event {
+            padding: 0.2rem;
+            font-size: 0.75rem;
+            cursor: move;
+        }
+        .fc .fc-event-main {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #meetingModal .modal-content {
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+        @media (max-width: 640px) {
+            #calendar {
+                min-height: 200px;
+                max-width: 95vw;
+            }
+            .fc .fc-toolbar-title {
+                font-size: 0.9rem;
+            }
+            .fc .fc-button {
+                padding: 0.2rem 0.5rem;
+                font-size: 0.7rem;
+            }
+            #meetingModal .modal-content {
+                max-height: 60vh;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="meetingsSection" class="section px-2 sm:px-4">
+        <!-- Calendar content -->
+        <div id="meetingsCalendar" class="bg-white rounded-lg shadow-md p-4 animate-card">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-base sm:text-lg font-bold text-gray-800">Meetings Calendar</h2>
+                <button id="openNewMeetingModal" class="bg-blue-500 hover:bg-blue-600 text-white font-medium py-1 px-3 rounded-lg smooth-transition flex items-center text-sm">
+                    <i data-feather="plus" class="w-4 h-4 mr-1"></i> Schedule New Meeting
+                </button>
+            </div>
+            <p class="text-gray-600 mb-4 text-sm">Manage meetings, view schedules, and join calls.</p>
+            <div id="calendar" class="w-full"></div>
+        </div>
+
+        <!-- Admin New/Edit Meeting Modal -->
+        <div id="meetingModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center transition-opacity duration-300 z-[999998]" style="display: none;">
+            <div class="modal-content bg-white rounded-lg shadow-md w-full max-w-xs sm:max-w-sm p-2 sm:p-3">
+                <div class="flex items-center justify-between mb-1 sm:mb-2">
+                    <h2 class="text-xs sm:text-sm font-bold text-gray-800" id="modalTitle">New Meeting</h2>
+                    <button class="text-gray-500 hover:text-gray-700 text-base sm:text-lg font-semibold" id="closeModal">&times;</button>
+                </div>
+                <div class="mb-1 sm:mb-2">
+                    <form id="meetingForm">
+                        <!-- Basic Appointment Details -->
+                        <div class="mb-1 sm:mb-2">
+                            <label class="block text-xs font-medium text-gray-700 mb-0.5" for="meetingTitle">Meeting Title</label>
+                            <input type="text" id="meetingTitle" class="w-full border border-gray-300 rounded-md px-1.5 sm:px-2 py-0.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter meeting title" required>
+                        </div>
+                        <div class="mb-1 sm:mb-2 flex flex-col sm:flex-row sm:space-x-1 space-y-1 sm:space-y-0">
+                            <div class="flex-1">
+                                <label class="block text-xs font-medium text-gray-700 mb-0.5" for="startDateTime">Start Time</label>
+                                <input type="datetime-local" id="startDateTime" class="w-full border border-gray-300 rounded-md px-1.5 sm:px-2 py-0.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" value="2025-09-30T12:30" required>
+                            </div>
+                            <div class="flex-1">
+                                <label class="block text-xs font-medium text-gray-700 mb-0.5" for="endDateTime">End Time</label>
+                                <input type="datetime-local" id="endDateTime" class="w-full border border-gray-300 rounded-md px-1.5 sm:px-2 py-0.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" value="2025-09-30T13:00" required>
+                            </div>
+                        </div>
+                        <div class="mb-1 sm:mb-2 flex flex-col sm:flex-row sm:space-x-1 space-y-1 sm:space-y-0">
+                            <div class="flex-1">
+                                <label class="block text-xs font-medium text-gray-700 mb-0.5" for="timeZone">Time Zone</label>
+                                <select id="timeZone" class="w-full border border-gray-300 rounded-md px-1.5 sm:px-2 py-0.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="UTC">UTC</option>
+                                    <option value="Africa/Lagos" selected>West Africa Time (WAT)</option>
+                                    <option value="America/Los_Angeles">Pacific Time (PST)</option>
+                                    <option value="America/New_York">Eastern Time (EST)</option>
+                                </select>
+                            </div>
+                            <div class="flex-1 flex items-center">
+                                <input type="checkbox" id="allDay" class="w-3 h-3 text-blue-500 border-gray-300 rounded focus:ring-blue-500 mr-1">
+                                <label class="text-xs font-medium text-gray-700" for="allDay">All Day</label>
+                            </div>
+                        </div>
+                        <!-- Recurrence Window -->
+                        <div id="recurrenceWindow" class="border border-gray-300 rounded-md p-1.5 sm:p-2">
+                            <div class="mb-1 sm:mb-2">
+                                <h3 class="text-xs font-bold text-gray-800 mb-0.5">Appointment Time</h3>
+                                <p class="text-xs text-gray-600">Start: <span id="recurrenceStart">12:30 PM</span></p>
+                                <p class="text-xs text-gray-600">End: <span id="recurrenceEnd">1:00 PM</span></p>
+                                <p class="text-xs text-gray-600">Duration: <span id="recurrenceDuration">30 minutes</span></p>
+                            </div>
+                            <div class="mb-1 sm:mb-2">
+                                <h3 class="text-xs font-bold text-gray-800 mb-0.5">Recurrence Pattern</h3>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <label class="flex items-center text-xs text-gray-700">
+                                        <input type="radio" name="recurrencePattern" value="Daily" class="mr-1 w-3 h-3 text-blue-500 focus:ring-blue-500">
+                                        Daily
+                                    </label>
+                                    <label class="flex items-center text-xs text-gray-700">
+                                        <input type="radio" name="recurrencePattern" value="Weekly" class="mr-1 w-3 h-3 text-blue-500 focus:ring-blue-500" checked>
+                                        Weekly
+                                    </label>
+                                    <label class="flex items-center text-xs text-gray-700">
+                                        <input type="radio" name="recurrencePattern" value="Monthly" class="mr-1 w-3 h-3 text-blue-500 focus:ring-blue-500">
+                                        Monthly
+                                    </label>
+                                    <label class="flex items-center text-xs text-gray-700">
+                                        <input type="radio" name="recurrencePattern" value="Yearly" class="mr-1 w-3 h-3 text-blue-500 focus:ring-blue-500">
+                                        Yearly
+                                    </label>
+                                </div>
+                                <div class="mt-0.5 flex flex-col sm:flex-row sm:items-center space-y-0.5 sm:space-y-0">
+                                    <label class="text-xs text-gray-700 mr-1">Recur every</label>
+                                    <input type="number" id="recurInterval" class="w-10 border border-gray-300 rounded-md px-1 py-0.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" value="1" min="1">
+                                    <span class="text-xs text-gray-700 ml-1">week(s) on:</span>
+                                    <label class="flex items-center text-xs text-gray-700 ml-1">
+                                        <input type="checkbox" id="recurTuesday" class="w-3 h-3 text-blue-500 border-gray-300 rounded focus:ring-blue-500 mr-1" checked>
+                                        Tuesday
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="mb-1 sm:mb-2">
+                                <h3 class="text-xs font-bold text-gray-800 mb-0.5">Range of Recurrence</h3>
+                                <div class="flex items-center mb-0.5">
+                                    <label class="text-xs text-gray-700 mr-1">Start:</label>
+                                    <input type="date" id="recurrenceStartDate" class="w-24 border border-gray-300 rounded-md px-1 py-0.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" value="2025-09-30">
+                                </div>
+                                <div class="space-y-0.5">
+                                    <label class="flex items-center text-xs text-gray-700">
+                                        <input type="radio" name="recurrenceEnd" value="byDate" class="mr-1 w-3 h-3 text-blue-500 focus:ring-blue-500" checked>
+                                        End by: <input type="date" id="recurrenceEndDate" class="ml-1 w-24 border border-gray-300 rounded-md px-1 py-0.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" value="2026-03-17">
+                                    </label>
+                                    <label class="flex items-center text-xs text-gray-700">
+                                        <input type="radio" name="recurrenceEnd" value="afterOccurrences" class="mr-1 w-3 h-3 text-blue-500 focus:ring-blue-500">
+                                        End after: <input type="number" id="recurrenceOccurrences" class="ml-1 w-10 border border-gray-300 rounded-md px-1 py-0.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" value="10" min="1">
+                                        occurrences
+                                    </label>
+                                    <label class="flex items-center text-xs text-gray-700">
+                                        <input type="radio" name="recurrenceEnd" value="noEnd" class="mr-1 w-3 h-3 text-blue-500 focus:ring-blue-500">
+                                        No end date
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="flex justify-end space-x-1">
+                    <button type="button" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-0.5 px-2 rounded-md transition-colors duration-200 text-xs" id="cancelModal">Cancel</button>
+                    <button type="submit" class="bg-blue-500 hover:bg-blue-600 text-white font-medium py-0.5 px-2 rounded-md transition-colors duration-200 text-xs" form="meetingForm" id="saveModal">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Feather icons
+        feather.replace();
+
+        // Modal and form elements
+        const modal = document.getElementById('meetingModal');
+        const form = document.getElementById('meetingForm');
+        const titleInput = document.getElementById('meetingTitle');
+        const startDateTime = document.getElementById('startDateTime');
+        const endDateTime = document.getElementById('endDateTime');
+        const allDay = document.getElementById('allDay');
+        const timeZone = document.getElementById('timeZone');
+        const recurrenceStart = document.getElementById('recurrenceStart');
+        const recurrenceEnd = document.getElementById('recurrenceEnd');
+        const recurrenceDuration = document.getElementById('recurrenceDuration');
+        const recurrencePatternInputs = document.getElementsByName('recurrencePattern');
+        const recurInterval = document.getElementById('recurInterval');
+        const recurTuesday = document.getElementById('recurTuesday');
+        const recurrenceStartDate = document.getElementById('recurrenceStartDate');
+        const recurrenceEndInputs = document.getElementsByName('recurrenceEnd');
+        const recurrenceEndDate = document.getElementById('recurrenceEndDate');
+        const recurrenceOccurrences = document.getElementById('recurrenceOccurrences');
+        let isEditMode = false;
+        let currentMeetingId = null;
+
+        // Mock meeting data
+        const mockMeetings = {
+            1: { 
+                title: 'Quarterly Review', 
+                startDateTime: '2025-10-03T10:00', 
+                endDateTime: '2025-10-03T11:00', 
+                timeZone: 'UTC', 
+                allDay: false, 
+                status: 'Scheduled',
+                participants: ['Team A (5 members)']
+            },
+            2: { 
+                title: 'Marketing Sync', 
+                startDateTime: '2025-10-05T14:00', 
+                endDateTime: '2025-10-05T15:00', 
+                timeZone: 'UTC', 
+                allDay: false, 
+                status: 'Ongoing',
+                participants: ['Team B (3 members)'],
+                recurrence: {
+                    pattern: 'Weekly',
+                    interval: 1,
+                    days: ['Tuesday'],
+                    startDate: '2025-09-30',
+                    endType: 'byDate',
+                    endDate: '2026-03-17',
+                    occurrences: null,
+                    exdates: [] // Store excluded dates for single-instance deletions
+                }
+            }
+        };
+        let nextMeetingId = 3;
+
+        // Debounce function
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+
+        // Convert recurrence data to RRule string
+        function getRRule(meeting) {
+            if (!meeting.recurrence) return null;
+            const { pattern, interval, days, endType, endDate, occurrences, exdates } = meeting.recurrence;
+            let rrule = `FREQ=${pattern.toUpperCase()};INTERVAL=${interval}`;
+            if (pattern === 'Weekly' && days.length > 0) {
+                const rruleDays = days.map(day => day.toUpperCase().slice(0, 2));
+                rrule += `;BYDAY=${rruleDays.join(',')}`;
+            }
+            if (endType === 'byDate' && endDate) {
+                rrule += `;UNTIL=${endDate.replace(/-/g, '')}T235959Z`;
+            } else if (endType === 'afterOccurrences' && occurrences) {
+                rrule += `;COUNT=${occurrences}`;
+            }
+            return { rrule, exdate: exdates || [] };
+        }
+
+        // Initialize FullCalendar with recurrence support
+        const calendarEl = document.getElementById('calendar');
+        const calendar = new FullCalendar.Calendar(calendarEl, {
+            initialView: 'dayGridMonth',
+            editable: true,
+            eventOrder: 'start',
+            eventConstraint: {
+                start: '2025-01-01',
+                end: '2026-12-31'
+            },
+            headerToolbar: {
+                left: 'prev,next today',
+                center: 'title',
+                right: 'dayGridMonth,timeGridWeek,timeGridDay'
+            },
+            events: Object.entries(mockMeetings).map(([id, m]) => {
+                const rruleData = getRRule(m);
+                return {
+                    id: id,
+                    title: m.title,
+                    start: m.startDateTime,
+                    end: m.endDateTime,
+                    allDay: m.allDay,
+                    rrule: rruleData ? rruleData.rrule : null,
+                    exdate: rruleData ? rruleData.exdate : [],
+                    extendedProps: {
+                        status: m.status,
+                        timeZone: m.timeZone,
+                        participants: m.participants,
+                        recurrence: m.recurrence
+                    }
+                };
+            }),
+            eventClick: function(info) {
+                const m = mockMeetings[info.event.id];
+                if (m) {
+                    openModal({ id: info.event.id, ...m });
+                }
+            },
+            dateClick: function(info) {
+                startDateTime.value = info.dateStr + 'T12:30';
+                endDateTime.value = info.dateStr + 'T13:00';
+                recurrenceStartDate.value = info.dateStr;
+                openModal();
+            },
+            eventDrop: debounce(function(info) {
+                const eventId = info.event.id;
+                const meeting = mockMeetings[eventId];
+                if (meeting) {
+                    if (meeting.recurrence) {
+                        const choice = confirm('Modify this recurring event?\n"OK" for this event only, "Cancel" for all events in the series.');
+                        if (choice) {
+                            // Modify this event only (create a new single event)
+                            const newId = nextMeetingId++;
+                            const duration = new Date(meeting.endDateTime) - new Date(meeting.startDateTime);
+                            mockMeetings[newId] = {
+                                ...meeting,
+                                startDateTime: info.event.start.toISOString().slice(0, 16),
+                                endDateTime: new Date(info.event.start.getTime() + duration).toISOString().slice(0, 16),
+                                recurrence: null // No recurrence for this instance
+                            };
+                            Toastify({ text: 'Single event rescheduled!', style: { background: '#10b981' } }).showToast();
+                        } else {
+                            // Modify all events in the series
+                            const duration = new Date(meeting.endDateTime) - new Date(meeting.startDateTime);
+                            const newStart = info.event.start;
+                            meeting.startDateTime = newStart.toISOString().slice(0, 16);
+                            meeting.endDateTime = new Date(newStart.getTime() + duration).toISOString().slice(0, 16);
+                            meeting.recurrence.startDate = newStart.toISOString().slice(0, 10);
+                            Toastify({ text: 'Recurring series rescheduled!', style: { background: '#10b981' } }).showToast();
+                        }
+                    } else {
+                        // Non-recurring event
+                        const duration = new Date(meeting.endDateTime) - new Date(meeting.startDateTime);
+                        meeting.startDateTime = info.event.start.toISOString().slice(0, 16);
+                        meeting.endDateTime = new Date(info.event.start.getTime() + duration).toISOString().slice(0, 16);
+                        Toastify({ text: 'Meeting rescheduled!', style: { background: '#10b981' } }).showToast();
+                    }
+                    refreshCalendar();
+                }
+            }, 100),
+            eventContent: function(arg) {
+                const statusColor = arg.event.extendedProps.status === 'Scheduled' ? 'bg-blue-100 text-blue-600' : 'bg-green-100 text-green-600';
+                return {
+                    html: `
+                        <div class="fc-event-main flex justify-between items-center">
+                            <span class="font-medium">${arg.event.title}</span>
+                            <div>
+                                <span class="px-1 py-0.5 ${statusColor} text-xs rounded-full">${arg.event.extendedProps.status}</span>
+                                <button class="edit-meeting-btn text-blue-500 hover:text-blue-600 mr-1"><i data-feather="edit" class="w-3 h-3"></i></button>
+                                <button class="delete-meeting-btn text-red-500 hover:text-red-600"><i data-feather="trash-2" class="w-3 h-3"></i></button>
+                            </div>
+                        </div>`
+                };
+            }
+        });
+        calendar.render();
+
+        // Update recurrence time display
+        function updateRecurrenceTime() {
+            const start = new Date(startDateTime.value);
+            const end = new Date(endDateTime.value);
+            recurrenceStart.textContent = start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+            recurrenceEnd.textContent = end.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+            const duration = (end - start) / (1000 * 60);
+            recurrenceDuration.textContent = `${duration} minutes`;
+        }
+
+        // Update time fields
+        startDateTime.addEventListener('input', () => {
+            updateRecurrenceTime();
+            recurrenceStartDate.value = startDateTime.value.split('T')[0];
+        });
+        endDateTime.addEventListener('input', updateRecurrenceTime);
+
+        // Optimized refresh calendar events
+        function refreshCalendar() {
+            const events = Object.entries(mockMeetings).map(([id, m]) => {
+                const rruleData = getRRule(m);
+                return {
+                    id: id,
+                    title: m.title,
+                    start: m.startDateTime,
+                    end: m.endDateTime,
+                    allDay: m.allDay,
+                    rrule: rruleData ? rruleData.rrule : null,
+                    exdate: rruleData ? rruleData.exdate : [],
+                    extendedProps: {
+                        status: m.status,
+                        timeZone: m.timeZone,
+                        participants: m.participants,
+                        recurrence: m.recurrence
+                    }
+                };
+            });
+            calendar.getEvents().forEach(event => event.remove());
+            calendar.addEventSource(events);
+            calendar.render();
+            feather.replace();
+        }
+
+        // Modal open
+        function openModal(editData = null) {
+            isEditMode = !!editData;
+            currentMeetingId = editData ? editData.id : null;
+            document.getElementById('modalTitle').textContent = isEditMode ? 'Edit Meeting' : 'New Meeting';
+            form.reset();
+            if (isEditMode) {
+                titleInput.value = editData.title;
+                startDateTime.value = editData.startDateTime;
+                endDateTime.value = editData.endDateTime;
+                timeZone.value = editData.timeZone;
+                allDay.checked = editData.allDay;
+                if (editData.recurrence) {
+                    recurrencePatternInputs.forEach(input => {
+                        input.checked = input.value === editData.recurrence.pattern;
+                    });
+                    recurInterval.value = editData.recurrence.interval;
+                    recurTuesday.checked = editData.recurrence.days.includes('Tuesday');
+                    recurrenceStartDate.value = editData.recurrence.startDate;
+                    recurrenceEndInputs.forEach(input => {
+                        input.checked = input.value === editData.recurrence.endType;
+                    });
+                    recurrenceEndDate.value = editData.recurrence.endDate || '';
+                    recurrenceOccurrences.value = editData.recurrence.occurrences || 10;
+                }
+            } else {
+                startDateTime.value = startDateTime.value || '2025-09-30T12:30';
+                endDateTime.value = endDateTime.value || '2025-09-30T13:00';
+                timeZone.value = 'Africa/Lagos';
+                allDay.checked = false;
+                recurrencePatternInputs.forEach(input => {
+                    input.checked = input.value === 'Weekly';
+                });
+                recurInterval.value = '1';
+                recurTuesday.checked = true;
+                recurrenceStartDate.value = recurrenceStartDate.value || '2025-09-30';
+                recurrenceEndInputs.forEach(input => {
+                    input.checked = input.value === 'byDate';
+                });
+                recurrenceEndDate.value = '2026-03-17';
+                recurrenceOccurrences.value = '10';
+            }
+            updateRecurrenceTime();
+            modal.style.display = 'flex';
+            modal.style.zIndex = '999998';
+            window.parent.postMessage({ type: 'toggleModalZIndex', isOpen: true }, '*');
+            setTimeout(() => modal.classList.add('show'), 10);
+        }
+
+        // Modal close
+        function closeModal() {
+            modal.classList.remove('show');
+            setTimeout(() => {
+                modal.style.display = 'none';
+                window.parent.postMessage({ type: 'toggleModalZIndex', isOpen: false }, '*');
+            }, 300);
+            isEditMode = false;
+            currentMeetingId = null;
+        }
+
+        // Submit form
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const formData = {
+                title: titleInput.value,
+                startDateTime: startDateTime.value,
+                endDateTime: endDateTime.value,
+                timeZone: timeZone.value,
+                allDay: allDay.checked,
+                status: 'Scheduled',
+                participants: isEditMode ? mockMeetings[currentMeetingId].participants : ['Team (3 members)'],
+                recurrence: {
+                    pattern: Array.from(recurrencePatternInputs).find(input => input.checked).value,
+                    interval: parseInt(recurInterval.value),
+                    days: recurTuesday.checked ? ['Tuesday'] : [],
+                    startDate: recurrenceStartDate.value,
+                    endType: Array.from(recurrenceEndInputs).find(input => input.checked).value,
+                    endDate: recurrenceEndDate.value,
+                    occurrences: parseInt(recurrenceOccurrences.value) || null,
+                    exdates: isEditMode && mockMeetings[currentMeetingId].recurrence ? mockMeetings[currentMeetingId].recurrence.exdates || [] : []
+                }
+            };
+            if (!formData.title || !formData.startDateTime || !formData.endDateTime || !formData.recurrence.startDate) {
+                Toastify({ text: 'Please fill all required fields', style: { background: '#ef4444' } }).showToast();
+                return;
+            }
+            if (isEditMode) {
+                mockMeetings[currentMeetingId] = formData;
+            } else {
+                mockMeetings[nextMeetingId] = formData;
+                nextMeetingId++;
+            }
+            Toastify({ text: isEditMode ? 'Meeting updated!' : 'Meeting created!', style: { background: '#10b981' } }).showToast();
+            closeModal();
+            refreshCalendar();
+        });
+
+        // Delegated events
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('#openNewMeetingModal')) {
+                openModal();
+            }
+            if (e.target.closest('.edit-meeting-btn')) {
+                const eventId = e.target.closest('.fc-event')?.dataset?.eventId || e.target.closest('tr')?.dataset?.meetingId;
+                const m = mockMeetings[eventId];
+                if (m) {
+                    openModal({ id: eventId, ...m });
+                }
+            }
+            if (e.target.closest('.delete-meeting-btn')) {
+                const eventId = e.target.closest('.fc-event')?.dataset?.eventId || e.target.closest('tr')?.dataset?.meetingId;
+                const m = mockMeetings[eventId];
+                if (m && m.recurrence) {
+                    const choice = confirm('Delete this recurring event?\n"OK" for this event only, "Cancel" for all events in the series.');
+                    if (choice) {
+                        // Delete this event only (add to exdates)
+                        const eventStart = new Date(m.startDateTime);
+                        const instanceDate = calendar.getEventById(eventId).start.toISOString().slice(0, 10);
+                        if (!m.recurrence.exdates) {
+                            m.recurrence.exdates = [];
+                        }
+                        m.recurrence.exdates.push(instanceDate);
+                        Toastify({ text: 'Single event deleted!', style: { background: '#10b981' } }).showToast();
+                        refreshCalendar();
+                    } else {
+                        // Delete all events in the series
+                        delete mockMeetings[eventId];
+                        Toastify({ text: 'Recurring series deleted!', style: { background: '#10b981' } }).showToast();
+                        refreshCalendar();
+                    }
+                } else {
+                    if (confirm('Delete this meeting?')) {
+                        delete mockMeetings[eventId];
+                        Toastify({ text: 'Meeting deleted!', style: { background: '#10b981' } }).showToast();
+                        refreshCalendar();
+                    }
+                }
+            }
+            if (e.target.closest('#closeModal') || e.target.closest('#cancelModal')) {
+                closeModal();
+            }
+        });
+
+        // Escape key to close modal
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal.style.display === 'flex') closeModal();
+        });
+    </script>
+</body>
+</html>

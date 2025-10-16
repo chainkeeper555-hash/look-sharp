@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizer Section</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
+    <link rel="stylesheet" href="/styles.css">
+    <style>
+        /* monday.com-inspired styling with compact cards */
+        .monday-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+            border: 1px solid #e9ecef;
+            border-radius: 6px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+            padding: 8px;
+            transition: all 0.2s ease;
+            cursor: move;
+        }
+        .monday-card:hover {
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15);
+            transform: translateY(-1px);
+        }
+        .monday-card.dragging {
+            opacity: 0.5;
+            transform: scale(0.98);
+        }
+        .monday-status {
+            padding: 3px 8px;
+            border-radius: 16px;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            line-height: 1.2;
+        }
+        .monday-status.ongoing { background: #fef3c7; color: #d97706; }
+        .monday-status.upcoming { background: #dbeafe; color: #2563eb; }
+        .monday-status.completed { background: #d1fae5; color: #059669; }
+        .monday-priority {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 6px;
+        }
+        .monday-priority.high { background: #ef4444; }
+        .monday-priority.medium { background: #f59e0b; }
+        .monday-priority.low { background: #10b981; }
+        .avatar {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            object-fit: cover;
+            margin-right: 6px;
+        }
+        .kanban-column {
+            background: #f1f5f9;
+            border-radius: 6px;
+            padding: 8px;
+            min-height: 150px;
+            width: 100%;
+            transition: background 0.2s ease;
+        }
+        .kanban-column.drop-hover {
+            background: #e2e8f0;
+        }
+        .kanban-cards {
+            display: grid;
+            grid-template-columns: repeat(1, minmax(0, 1fr));
+            gap: 3px;
+        }
+        @media (min-width: 768px) {
+            .kanban-cards {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        @media (min-width: 1024px) {
+            .kanban-cards {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+        @media (min-width: 1280px) {
+            .kanban-cards {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+        }
+        @media (max-width: 768px) {
+            .kanban-column {
+                min-height: 120px;
+            }
+            #kanbanView {
+                flex-direction: column;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="organizerSection" class="section p-4">
+        <!-- Organizer - monday.com Style -->
+        <div id="eventsTracker" class="bg-white rounded-xl shadow-md p-6 animate-card">
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <h2 class="text-xl font-bold text-gray-800">Your Organizer</h2>
+                    <p class="text-gray-600 mt-1 text-sm">Organize tasks, events, and schedules.</p>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <button id="toggleGridView" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-1.5 px-3 rounded-lg transition-all duration-200 text-sm">Grid View</button>
+                    <button id="toggleKanbanView" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-1.5 px-3 rounded-lg transition-all duration-200 text-sm">Kanban View</button>
+                    <button id="openNewEventModal" class="bg-blue-500 hover:bg-blue-600 text-white font-medium py-1.5 px-3 rounded-lg transition-all duration-200 text-sm flex items-center">
+                        <i data-feather="plus" class="w-4 h-4 mr-1"></i> Add Event
+                    </button>
+                </div>
+            </div>
+
+            <!-- Filters and Search -->
+            <div class="flex flex-wrap items-center justify-between mb-4 gap-4">
+                <div class="flex items-center space-x-2">
+                    <span class="text-sm font-medium text-gray-700">Filter by:</span>
+                    <select id="statusFilter" class="border border-gray-300 rounded-md px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">All Statuses</option>
+                        <option value="Ongoing">Ongoing</option>
+                        <option value="Upcoming">Upcoming</option>
+                        <option value="Completed">Completed</option>
+                    </select>
+                    <select id="priorityFilter" class="border border-gray-300 rounded-md px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">All Priorities</option>
+                        <option value="high">High</option>
+                        <option value="medium">Medium</option>
+                        <option value="low">Low</option>
+                    </select>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <input type="text" id="searchInput" placeholder="Search events or assignees..." class="border border-gray-300 rounded-md px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <button id="clearFilters" class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-3 py-1.5 rounded-md text-sm">Clear</button>
+                </div>
+            </div>
+
+            <!-- Grid View -->
+            <div id="gridView" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                <!-- Cards will be populated here -->
+            </div>
+
+            <!-- Kanban View -->
+            <div id="kanbanView" class="hidden flex flex-wrap gap-3">
+                <div class="kanban-column" data-status="Ongoing">
+                    <h3 class="text-sm font-semibold text-gray-800 mb-2">Ongoing</h3>
+                    <div class="kanban-cards"></div>
+                </div>
+                <div class="kanban-column" data-status="Upcoming">
+                    <h3 class="text-sm font-semibold text-gray-800 mb-2">Upcoming</h3>
+                    <div class="kanban-cards"></div>
+                </div>
+                <div class="kanban-column" data-status="Completed">
+                    <h3 class="text-sm font-semibold text-gray-800 mb-2">Completed</h3>
+                    <div class="kanban-cards"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- New/Edit Event Modal -->
+        <div id="eventModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999] transition-opacity duration-300" style="display: none;">
+            <div class="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 p-4 transform transition-all duration-300 scale-100">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-bold text-gray-800" id="modalTitle">Add Event</h3>
+                    <button id="closeModal" class="text-gray-500 hover:text-gray-700 text-xl font-bold">&times;</button>
+                </div>
+                <form id="eventForm">
+                    <div class="mb-3">
+                        <label class="block text-sm font-medium text-gray-700 mb-1" for="eventTitle">Event Title</label>
+                        <input type="text" id="eventTitle" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter event title" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="block text-sm font-medium text-gray-700 mb-1" for="eventAssignee">Assigned To</label>
+                        <select id="eventAssignee" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                            <option value="">Select Assignee</option>
+                            <!-- Options populated dynamically -->
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1" for="eventPriority">Priority</label>
+                            <select id="eventPriority" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                <option value="high">High</option>
+                                <option value="medium">Medium</option>
+                                <option value="low">Low</option>
+                            </select>
+                        </div>
+                        <div id="eventDateTimeGroup">
+                            <label class="block text-sm font-medium text-gray-700 mb-1" for="eventDateTime">Date & Time</label>
+                            <input type="datetime-local" id="eventDateTime" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="block text-sm font-medium text-gray-700 mb-1" for="eventDuration">Duration</label>
+                        <select id="eventDuration" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                            <option value="ongoing">Ongoing</option>
+                            <option value="all-day">All Day</option>
+                            <option value="1-hour">1 Hour</option>
+                            <option value="2-hours">2 Hours</option>
+                            <option value="custom">Custom</option>
+                        </select>
+                    </div>
+                    <div class="mb-3" id="customDurationGroup" style="display: none;">
+                        <label class="block text-sm font-medium text-gray-700 mb-1" for="customDuration">Custom Duration (hours)</label>
+                        <input type="number" id="customDuration" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter duration in hours" min="0.5" step="0.5">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-1" for="eventNotes">Notes (Optional)</label>
+                        <textarea id="eventNotes" rows="2" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" placeholder="Enter additional notes..."></textarea>
+                    </div>
+                    <div class="flex justify-end space-x-2 pt-3 border-t">
+                        <button type="button" id="cancelModal" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-1.5 px-4 rounded-lg transition-colors duration-200 text-sm">Cancel</button>
+                        <button type="submit" id="saveModal" class="bg-blue-500 hover:bg-blue-600 text-white font-medium py-1.5 px-4 rounded-lg transition-colors duration-200 text-sm">Save</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Feather icons
+        feather.replace();
+
+        // Modal and form elements
+        const modal = document.getElementById('eventModal');
+        const form = document.getElementById('eventForm');
+        const titleInput = document.getElementById('eventTitle');
+        const assigneeSelect = document.getElementById('eventAssignee');
+        const prioritySelect = document.getElementById('eventPriority');
+        const dateTimeInput = document.getElementById('eventDateTime');
+        const durationSelect = document.getElementById('eventDuration');
+        const customDurationGroup = document.getElementById('customDurationGroup');
+        const customDurationInput = document.getElementById('customDuration');
+        const dateTimeGroup = document.getElementById('eventDateTimeGroup');
+        const notesTextarea = document.getElementById('eventNotes');
+        const gridView = document.getElementById('gridView');
+        const kanbanView = document.getElementById('kanbanView');
+        const toggleGridViewBtn = document.getElementById('toggleGridView');
+        const toggleKanbanViewBtn = document.getElementById('toggleKanbanView');
+        const openNewEventModalBtn = document.getElementById('openNewEventModal');
+        const statusFilter = document.getElementById('statusFilter');
+        const priorityFilter = document.getElementById('priorityFilter');
+        const searchInput = document.getElementById('searchInput');
+        const clearFilters = document.getElementById('clearFilters');
+        let isEditMode = false;
+        let currentEventId = null;
+        let nextEventId = 3;
+
+        // Mock event data (aligned with user actions)
+        const mockEvents = {
+            1: { 
+                id: 1,
+                title: 'Team Building Event',
+                assignedTo: 'john-doe',
+                priority: 'medium',
+                dateTime: '2025-10-20T00:00',
+                duration: 'all-day',
+                customDuration: null,
+                status: 'Upcoming',
+                notes: '',
+                createdAt: '2025-10-01'
+            },
+            2: { 
+                id: 2,
+                title: 'Product Demo',
+                assignedTo: 'jane-smith',
+                priority: 'high',
+                dateTime: '2025-10-25T15:00',
+                duration: '2-hours',
+                customDuration: null,
+                status: 'Upcoming',
+                notes: 'Demo for stakeholders.',
+                createdAt: '2025-10-02'
+            }
+        };
+
+        // Mock member data (aligned with user actions)
+        const mockMembers = {
+            'john-doe': { 
+                name: 'John Doe', 
+                role: 'Senior Developer', 
+                avatar: 'http://static.photos/people/200x200/1' 
+            },
+            'jane-smith': { 
+                name: 'Jane Smith', 
+                role: 'QA Lead', 
+                avatar: 'http://static.photos/people/200x200/2' 
+            },
+            'bob-lee': { 
+                name: 'Bob Lee', 
+                role: 'Marketing Manager', 
+                avatar: 'http://static.photos/people/200x200/3' 
+            },
+            'alice-johnson': { 
+                name: 'Alice Johnson', 
+                role: 'Product Manager', 
+                avatar: 'http://static.photos/people/200x200/4' 
+            },
+            'charlie-brown': { 
+                name: 'Charlie Brown', 
+                role: 'Designer', 
+                avatar: 'http://static.photos/people/200x200/5' 
+            }
+        };
+
+        // Populate assignee select options
+        function populateAssigneeOptions() {
+            assigneeSelect.innerHTML = '<option value="">Select Assignee</option>' + 
+                Object.entries(mockMembers).map(([id, member]) => 
+                    `<option value="${id}">${member.name}</option>`
+                ).join('');
+        }
+
+        // Filter and search events
+        function getFilteredEvents() {
+            const searchTerm = searchInput.value.toLowerCase();
+            const statusFilterValue = statusFilter.value;
+            const priorityFilterValue = priorityFilter.value;
+
+            return Object.values(mockEvents).filter(event => {
+                const member = mockMembers[event.assignedTo] || {};
+                const matchesSearch = event.title.toLowerCase().includes(searchTerm) ||
+                                     member.name?.toLowerCase().includes(searchTerm) ||
+                                     member.role?.toLowerCase().includes(searchTerm);
+                const matchesStatus = !statusFilterValue || event.status === statusFilterValue;
+                const matchesPriority = !priorityFilterValue || event.priority === priorityFilterValue;
+                return matchesSearch && matchesStatus && matchesPriority;
+            });
+        }
+
+        // Render event card
+        function renderEventCard(event) {
+            const member = mockMembers[event.assignedTo] || { name: 'Unknown', role: '', avatar: '' };
+            const statusClass = event.status.toLowerCase();
+            const dateDisplay = event.duration === 'ongoing' ? 'Ongoing' : 
+                               event.duration === 'all-day' ? `${event.dateTime.split('T')[0]} • All Day` : 
+                               `${event.dateTime.split('T')[0]} • ${event.duration === 'custom' ? `${event.customDuration} hours` : event.duration}`;
+            return `
+                <div class="monday-card" data-event-id="${event.id}" draggable="true">
+                    <div class="flex items-start justify-between mb-2">
+                        <span class="monday-priority ${event.priority}"></span>
+                        <span class="monday-status ${statusClass}">${event.status}</span>
+                    </div>
+                    <h3 class="font-semibold text-gray-800 text-xs leading-tight mb-1.5">${event.title}</h3>
+                    <div class="flex items-center justify-between text-xs text-gray-500 mb-2">
+                        <div class="flex items-center">
+                            <img src="${member.avatar}" alt="${member.name}" class="avatar">
+                            <div>
+                                <span class="font-medium text-gray-700 text-xs">${member.name}</span>
+                                <p class="text-[10px] text-gray-500">${member.role}</p>
+                            </div>
+                        </div>
+                        <span class="text-[10px]">📅 ${dateDisplay}</span>
+                    </div>
+                    ${event.notes ? `<p class="text-[10px] text-gray-600 mb-2 leading-tight">${event.notes.substring(0, 80)}${event.notes.length > 80 ? '...' : ''}</p>` : ''}
+                    <div class="flex items-center justify-end space-x-1 pt-1.5 border-t border-gray-200">
+                        <button class="edit-event-btn text-blue-500 hover:text-blue-600 p-0.5 rounded" data-event-id="${event.id}">
+                            <i data-feather="edit" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button class="delete-event-btn text-red-500 hover:text-red-600 p-0.5 rounded" data-event-id="${event.id}">
+                            <i data-feather="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Refresh events view (grid or kanban)
+        function refreshEventsView(view = 'grid') {
+            const filteredEvents = getFilteredEvents();
+            if (view === 'grid') {
+                gridView.classList.remove('hidden');
+                kanbanView.classList.add('hidden');
+                toggleGridViewBtn.classList.add('bg-blue-600', 'text-white');
+                toggleGridViewBtn.classList.remove('bg-gray-200', 'text-gray-800');
+                toggleKanbanViewBtn.classList.add('bg-gray-200', 'text-gray-800');
+                toggleKanbanViewBtn.classList.remove('bg-blue-600', 'text-white');
+                gridView.innerHTML = filteredEvents.map(event => renderEventCard(event)).join('');
+                if (filteredEvents.length === 0) {
+                    gridView.innerHTML = `
+                        <div class="col-span-full flex flex-col items-center justify-center py-8 text-center">
+                            <i data-feather="check-circle" class="w-12 h-12 text-gray-300 mb-3"></i>
+                            <h3 class="text-base font-semibold text-gray-900 mb-1">No events found</h3>
+                            <p class="text-gray-500 text-sm">Try adjusting your filters.</p>
+                        </div>
+                    `;
+                }
+            } else {
+                gridView.classList.add('hidden');
+                kanbanView.classList.remove('hidden');
+                toggleGridViewBtn.classList.add('bg-gray-200', 'text-gray-800');
+                toggleGridViewBtn.classList.remove('bg-blue-600', 'text-white');
+                toggleKanbanViewBtn.classList.add('bg-blue-600', 'text-white');
+                toggleKanbanViewBtn.classList.remove('bg-gray-200', 'text-gray-800');
+                const columns = {
+                    'Ongoing': [],
+                    'Upcoming': [],
+                    'Completed': []
+                };
+                filteredEvents.forEach(event => {
+                    columns[event.status].push(event);
+                });
+                document.querySelectorAll('.kanban-column').forEach(column => {
+                    const status = column.dataset.status;
+                    const cardsContainer = column.querySelector('.kanban-cards');
+                    cardsContainer.innerHTML = columns[status].map(event => renderEventCard(event)).join('');
+                    if (columns[status].length === 0) {
+                        cardsContainer.innerHTML = `<p class="text-gray-500 text-xs text-center">No events</p>`;
+                    }
+                });
+            }
+            feather.replace();
+            setupDragAndDrop();
+        }
+
+        // Setup drag-and-drop
+        function setupDragAndDrop() {
+            const cards = document.querySelectorAll('.monday-card');
+            const columns = document.querySelectorAll('.kanban-column');
+
+            cards.forEach(card => {
+                card.addEventListener('dragstart', (e) => {
+                    card.classList.add('dragging');
+                    e.dataTransfer.setData('text/plain', card.dataset.eventId);
+                });
+                card.addEventListener('dragend', () => {
+                    card.classList.remove('dragging');
+                });
+            });
+
+            columns.forEach(column => {
+                column.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    column.classList.add('drop-hover');
+                });
+                column.addEventListener('dragleave', () => {
+                    column.classList.remove('drop-hover');
+                });
+                column.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    column.classList.remove('drop-hover');
+                    const eventId = e.dataTransfer.getData('text/plain');
+                    const event = mockEvents[eventId];
+                    if (event) {
+                        const newStatus = column.dataset.status;
+                        event.status = newStatus;
+                        Toastify({ text: `Event moved to ${newStatus}`, style: { background: '#10b981' } }).showToast();
+                        refreshEventsView('kanban');
+                    }
+                });
+            });
+        }
+
+        // Toggle custom duration input
+        durationSelect.addEventListener('change', () => {
+            customDurationGroup.style.display = durationSelect.value === 'custom' ? 'block' : 'none';
+            dateTimeGroup.style.display = durationSelect.value === 'ongoing' ? 'none' : 'block';
+            if (durationSelect.value === 'ongoing') {
+                dateTimeInput.removeAttribute('required');
+            } else {
+                dateTimeInput.setAttribute('required', '');
+            }
+        });
+
+        // Open modal
+        function openModal(editData = null) {
+            isEditMode = !!editData;
+            currentEventId = editData ? editData.id : null;
+            document.getElementById('modalTitle').textContent = isEditMode ? 'Edit Event' : 'Add Event';
+            form.reset();
+            populateAssigneeOptions();
+            customDurationGroup.style.display = 'none';
+            dateTimeGroup.style.display = 'block';
+            dateTimeInput.setAttribute('required', '');
+            if (isEditMode) {
+                titleInput.value = editData.title;
+                assigneeSelect.value = editData.assignedTo || '';
+                prioritySelect.value = editData.priority;
+                dateTimeInput.value = editData.dateTime;
+                durationSelect.value = editData.duration;
+                customDurationInput.value = editData.customDuration || '';
+                customDurationGroup.style.display = editData.duration === 'custom' ? 'block' : 'none';
+                dateTimeGroup.style.display = editData.duration === 'ongoing' ? 'none' : 'block';
+                dateTimeInput.required = editData.duration !== 'ongoing';
+                notesTextarea.value = editData.notes || '';
+            }
+            modal.style.display = 'flex';
+            setTimeout(() => modal.classList.add('show'), 10);
+        }
+
+        // Close modal
+        function closeModal() {
+            modal.classList.remove('show');
+            setTimeout(() => modal.style.display = 'none', 300);
+            isEditMode = false;
+            currentEventId = null;
+        }
+
+        // Submit form
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const formData = {
+                id: isEditMode ? currentEventId : nextEventId,
+                title: titleInput.value,
+                assignedTo: assigneeSelect.value,
+                priority: prioritySelect.value,
+                dateTime: durationSelect.value === 'ongoing' ? '' : dateTimeInput.value,
+                duration: durationSelect.value,
+                customDuration: durationSelect.value === 'custom' ? parseFloat(customDurationInput.value) : null,
+                status: durationSelect.value === 'ongoing' ? 'Ongoing' : 
+                        (new Date(dateTimeInput.value) > new Date('2025-10-16T21:53:00+01:00') ? 'Upcoming' : 'Completed'),
+                notes: notesTextarea.value,
+                createdAt: isEditMode ? mockEvents[currentEventId].createdAt : new Date().toISOString().split('T')[0]
+            };
+            if (!formData.title || !formData.assignedTo || !formData.priority || (formData.duration !== 'ongoing' && !formData.dateTime)) {
+                Toastify({ text: 'Please fill all required fields', style: { background: '#ef4444' } }).showToast();
+                return;
+            }
+            if (formData.duration === 'custom' && (!formData.customDuration || formData.customDuration <= 0)) {
+                Toastify({ text: 'Please enter a valid custom duration', style: { background: '#ef4444' } }).showToast();
+                return;
+            }
+            if (isEditMode) {
+                mockEvents[currentEventId] = formData;
+            } else {
+                mockEvents[nextEventId] = formData;
+                nextEventId++;
+            }
+            Toastify({ text: isEditMode ? 'Event updated!' : 'Event added!', style: { background: '#10b981' } }).showToast();
+            closeModal();
+            refreshEventsView(gridView.classList.contains('hidden') ? 'kanban' : 'grid');
+        });
+
+        // Delegated events
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('#openNewEventModal')) {
+                openModal();
+            }
+            if (e.target.closest('.edit-event-btn')) {
+                const card = e.target.closest('[data-event-id]');
+                const id = card.dataset.eventId;
+                const event = mockEvents[id];
+                if (event) {
+                    event.id = id;
+                    openModal(event);
+                }
+            }
+            if (e.target.closest('.delete-event-btn')) {
+                const card = e.target.closest('[data-event-id]');
+                if (confirm('Delete this event?')) {
+                    delete mockEvents[card.dataset.eventId];
+                    Toastify({ text: 'Event deleted', style: { background: '#10b981' } }).showToast();
+                    refreshEventsView(gridView.classList.contains('hidden') ? 'kanban' : 'grid');
+                }
+            }
+            if (e.target.closest('#closeModal') || e.target.closest('#cancelModal')) {
+                closeModal();
+            }
+        });
+
+        // Escape key to close modal
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal.style.display === 'flex') closeModal();
+        });
+
+        // Filter and search listeners
+        statusFilter.addEventListener('change', () => refreshEventsView(gridView.classList.contains('hidden') ? 'kanban' : 'grid'));
+        priorityFilter.addEventListener('change', () => refreshEventsView(gridView.classList.contains('hidden') ? 'kanban' : 'grid'));
+        searchInput.addEventListener('input', () => refreshEventsView(gridView.classList.contains('hidden') ? 'kanban' : 'grid'));
+        clearFilters.addEventListener('click', () => {
+            statusFilter.value = '';
+            priorityFilter.value = '';
+            searchInput.value = '';
+            refreshEventsView(gridView.classList.contains('hidden') ? 'kanban' : 'grid');
+        });
+
+        // Toggle view listeners
+        toggleGridViewBtn.addEventListener('click', () => refreshEventsView('grid'));
+        toggleKanbanViewBtn.addEventListener('click', () => refreshEventsView('kanban'));
+
+        // Initialize
+        populateAssigneeOptions();
+        refreshEventsView('grid');
+    </script>
+</body>
+</html>

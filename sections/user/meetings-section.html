@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Meetings Section</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/rrule@2.8.1/dist/es5/rrule.min.js"></script>
+    <link rel="stylesheet" href="/styles.css">
+    <style>
+        /* Styles for calendar and modal */
+        #calendar {
+            min-height: 300px;
+            font-size: 0.85rem;
+            max-width: 90vw;
+            margin: 0 auto;
+            display: none;
+        }
+        .fc .fc-toolbar-title {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+        .fc .fc-button {
+            padding: 0.3rem 0.6rem;
+            font-size: 0.75rem;
+        }
+        .fc .fc-daygrid-day-number {
+            font-size: 0.9rem;
+        }
+        .fc .fc-event {
+            padding: 0.2rem;
+            font-size: 0.75rem;
+            cursor: pointer;
+        }
+        .fc .fc-event-main {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #meetingModal .modal-content {
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+        @media (max-width: 640px) {
+            #calendar {
+                min-height: 200px;
+                max-width: 95vw;
+            }
+            .fc .fc-toolbar-title {
+                font-size: 0.9rem;
+            }
+            .fc .fc-button {
+                padding: 0.2rem 0.5rem;
+                font-size: 0.7rem;
+            }
+            #meetingModal .modal-content {
+                max-height: 60vh;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="meetingsSection" class="section p-4">
+        <div id="meetingsTable" class="bg-white rounded-xl shadow-md p-6 animate-card">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-bold text-gray-800">Meetings</h2>
+                <div>
+                    <button id="toggleTableView" class="bg-blue-500 hover:bg-blue-600 text-white font-medium py-1 px-3 rounded-lg mr-2 text-sm">Table View</button>
+                    <button id="toggleCalendarView" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-1 px-3 rounded-lg text-sm">Calendar View</button>
+                </div>
+            </div>
+            <p class="text-gray-600 mb-6">View and join your scheduled meetings.</p>
+            <div id="tableView" class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-gray-200">
+                            <th class="py-3 px-4 text-sm font-medium text-gray-500">Title</th>
+                            <th class="py-3 px-4 text-sm font-medium text-gray-500">Date & Time</th>
+                            <th class="py-3 px-4 text-sm font-medium text-gray-500">Participants</th>
+                            <th class="py-3 px-4 text-sm font-medium text-gray-500">Status</th>
+                            <th class="py-3 px-4 text-sm font-medium text-gray-500">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="meetingsTableBody"></tbody>
+                </table>
+            </div>
+            <div id="calendar"></div>
+        </div>
+
+        <!-- View Meeting Modal (Read-only) -->
+        <div id="meetingModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center transition-opacity duration-300 z-[999998]" style="display: none;">
+            <div class="modal-content bg-white rounded-lg shadow-lg w-full max-w-[358px] sm:max-w-[410px] md:max-w-[461px] p-2 sm:p-3 transform transition-all duration-300 z-[999999]">
+                <div class="flex items-center justify-between mb-1 sm:mb-2">
+                    <h2 class="text-2xs sm:text-base font-bold text-gray-800" id="modalTitle">View Meeting</h2>
+                    <button class="text-gray-500 hover:text-gray-700 text-lg sm:text-xl font-semibold" id="closeModal">&times;</button>
+                </div>
+                <div class="mb-1 sm:mb-2">
+                    <form id="meetingForm">
+                        <div class="mb-1 sm:mb-2">
+                            <label class="block text-2xs sm:text-xs font-medium text-gray-700 mb-0.5 sm:mb-1" for="meetingTitle">Meeting Title</label>
+                            <input type="text" id="meetingTitle" class="w-full border border-gray-300 rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-2xs sm:text-xs bg-gray-100 cursor-not-allowed" readonly>
+                        </div>
+                        <div class="mb-1 sm:mb-2">
+                            <label class="block text-2xs sm:text-xs font-medium text-gray-700 mb-0.5 sm:mb-1" for="meetingDateTime">Date & Time</label>
+                            <input type="datetime-local" id="meetingDateTime" class="w-24 sm:w-32 border border-gray-300 rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-2xs sm:text-xs bg-gray-100 cursor-not-allowed" readonly>
+                        </div>
+                        <div class="mb-1 sm:mb-2">
+                            <label class="block text-2xs sm:text-xs font-medium text-gray-700 mb-0.5 sm:mb-1" for="focalPoint">Focal Point</label>
+                            <select id="focalPoint" class="w-full border border-gray-300 rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-2xs sm:text-xs bg-gray-100 cursor-not-allowed" disabled>
+                                <option value="">Select focal point</option>
+                                <option value="john-doe">John Doe (Marketing Lead)</option>
+                                <option value="jane-smith">Jane Smith (Project Manager)</option>
+                                <option value="bob-lee">Bob Lee (Dev Lead)</option>
+                            </select>
+                        </div>
+                        <div class="mb-1 sm:mb-2">
+                            <label class="block text-2xs sm:text-xs font-medium text-gray-700 mb-0.5 sm:mb-1">Members</label>
+                            <div class="selected-chips flex flex-wrap gap-1 sm:gap-2" id="selectedChips"></div>
+                        </div>
+                        <div class="mb-1 sm:mb-2">
+                            <label class="block text-2xs sm:text-xs font-medium text-gray-700 mb-0.5 sm:mb-1" for="meetingNotes">Notes/Agenda</label>
+                            <textarea id="meetingNotes" class="w-full border border-gray-300 rounded-lg px-1.5 sm:px-2 py-0.5 sm:py-1 text-2xs sm:text-xs bg-gray-100 cursor-not-allowed" readonly></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="flex justify-end space-x-1 sm:space-x-2">
+                    <button type="button" class="bg-red-500 hover:bg-red-600 text-white font-medium py-0.5 sm:py-1 px-2 sm:px-3 rounded-lg transition-colors duration-200 text-2xs sm:text-xs" id="deleteMeetingBtn">Delete</button>
+                    <button type="button" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-0.5 sm:py-1 px-2 sm:px-3 rounded-lg transition-colors duration-200 text-2xs sm:text-xs" id="cancelModal">Close</button>
+                    <button type="button" class="bg-blue-500 hover:bg-blue-600 text-white font-medium py-0.5 sm:py-1 px-2 sm:px-3 rounded-lg transition-colors duration-200 text-2xs sm:text-xs" id="joinMeetingBtn">Join Meeting</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Feather icons
+        feather.replace();
+
+        // Modal and form elements
+        const modal = document.getElementById('meetingModal');
+        const form = document.getElementById('meetingForm');
+        const titleInput = document.getElementById('meetingTitle');
+        const dateTimeInput = document.getElementById('meetingDateTime');
+        const focalPointSelect = document.getElementById('focalPoint');
+        const selectedChips = document.getElementById('selectedChips');
+        const notesTextarea = document.getElementById('meetingNotes');
+        let currentMeetingId = null;
+        let currentInstanceDate = null;
+
+        // Mock meeting data with recurrence
+        const mockMeetings = {
+            1: { 
+                title: 'Team Sync', 
+                datetime: '2025-10-04T11:00', 
+                focalPoint: 'john-doe', 
+                members: ['john-doe', 'jane-smith', 'bob-lee'], 
+                notes: 'Weekly team update and progress sharing.', 
+                status: 'Scheduled',
+                duration: '3600000' // 1 hour in milliseconds
+            },
+            2: { 
+                title: 'Project Update', 
+                datetime: '2025-10-06T15:00', 
+                focalPoint: 'jane-smith', 
+                members: ['jane-smith', 'alice-johnson'], 
+                notes: 'Discuss project milestones and next steps.', 
+                status: 'Ongoing',
+                duration: '3600000', // 1 hour in milliseconds
+                recurrence: {
+                    pattern: 'Weekly',
+                    interval: 1,
+                    days: ['Monday'],
+                    startDate: '2025-10-06',
+                    endType: 'byDate',
+                    endDate: '2026-03-16',
+                    occurrences: null,
+                    exdates: []
+                }
+            }
+        };
+
+        // Mock member data for chips
+        const mockMembers = {
+            'john-doe': { name: 'John Doe', avatar: 'http://static.photos/people/200x200/1' },
+            'jane-smith': { name: 'Jane Smith', avatar: 'http://static.photos/people/200x200/2' },
+            'bob-lee': { name: 'Bob Lee', avatar: 'http://static.photos/people/200x200/3' },
+            'alice-johnson': { name: 'Alice Johnson', avatar: 'http://static.photos/people/200x200/4' }
+        };
+
+        // Generate recurring meeting instances for table
+        function getMeetingInstances(meetingId, meeting) {
+            if (!meeting.recurrence) {
+                return [{ id: meetingId, instanceDate: meeting.datetime, originalId: meetingId }];
+            }
+            const { pattern, interval, days, startDate, endType, endDate, occurrences, exdates } = meeting.recurrence;
+            let rruleStr = `FREQ=${pattern.toUpperCase()};DTSTART=${startDate.replace(/-/g, '')}T${meeting.datetime.split('T')[1].replace(':', '')}00Z;INTERVAL=${interval}`;
+            if (pattern === 'Weekly' && days.length > 0) {
+                const rruleDays = days.map(day => day.toUpperCase().slice(0, 2));
+                rruleStr += `;BYDAY=${rruleDays.join(',')}`;
+            }
+            if (endType === 'byDate' && endDate) {
+                rruleStr += `;UNTIL=${endDate.replace(/-/g, '')}T235959Z`;
+            } else if (endType === 'afterOccurrences' && occurrences) {
+                rruleStr += `;COUNT=${occurrences}`;
+            }
+            const rrule = RRule.fromString(rruleStr);
+            const instances = rrule.between(new Date('2025-01-01'), new Date('2026-12-31')).map(date => {
+                const instanceStart = new Date(date);
+                const instanceDateStr = instanceStart.toISOString().slice(0, 16);
+                return {
+                    id: `${meetingId}-${instanceDateStr}`,
+                    instanceDate: instanceDateStr,
+                    originalId: meetingId
+                };
+            });
+            return instances.filter(instance => !exdates.includes(instance.instanceDate.slice(0, 10)));
+        }
+
+        // Convert recurrence data to RRule for calendar
+        function getRRule(meeting) {
+            if (!meeting.recurrence) return null;
+            const { pattern, interval, days, endType, endDate, occurrences, exdates } = meeting.recurrence;
+            let rrule = `FREQ=${pattern.toUpperCase()};INTERVAL=${interval}`;
+            if (pattern === 'Weekly' && days.length > 0) {
+                const rruleDays = days.map(day => day.toUpperCase().slice(0, 2));
+                rrule += `;BYDAY=${rruleDays.join(',')}`;
+            }
+            if (endType === 'byDate' && endDate) {
+                rrule += `;UNTIL=${endDate.replace(/-/g, '')}T235959Z`;
+            } else if (endType === 'afterOccurrences' && occurrences) {
+                rrule += `;COUNT=${occurrences}`;
+            }
+            return { rrule, exdate: exdates || [] };
+        }
+
+        // Initialize FullCalendar
+        const calendarEl = document.getElementById('calendar');
+        const calendar = new FullCalendar.Calendar(calendarEl, {
+            initialView: 'dayGridMonth',
+            editable: false,
+            eventOrder: 'start',
+            headerToolbar: {
+                left: 'prev,next today',
+                center: 'title',
+                right: 'dayGridMonth,timeGridWeek,timeGridDay'
+            },
+            events: Object.entries(mockMeetings).flatMap(([id, m]) => {
+                const rruleData = getRRule(m);
+                return [{
+                    id: id,
+                    title: m.title,
+                    start: m.datetime,
+                    end: new Date(new Date(m.datetime).getTime() + parseInt(m.duration)).toISOString().slice(0, 16),
+                    rrule: rruleData ? rruleData.rrule : null,
+                    exdate: rruleData ? rruleData.exdate : [],
+                    extendedProps: {
+                        status: m.status,
+                        focalPoint: m.focalPoint,
+                        members: m.members,
+                        notes: m.notes,
+                        originalId: id
+                    }
+                }];
+            }),
+            eventClick: function(info) {
+                const instanceDate = info.event.start.toISOString().slice(0, 16);
+                const eventId = info.event.id.includes('-') ? info.event.id : `${info.event.id}-${instanceDate}`;
+                openModal(eventId);
+            },
+            eventContent: function(arg) {
+                const statusColor = arg.event.extendedProps.status === 'Scheduled' ? 'bg-blue-100 text-blue-600' : 'bg-green-100 text-green-600';
+                const eventId = arg.event.id.includes('-') ? arg.event.id : `${arg.event.id}-${arg.event.start.toISOString().slice(0, 16)}`;
+                return {
+                    html: `
+                        <div class="fc-event-main flex justify-between items-center">
+                            <span class="font-medium">${arg.event.title}</span>
+                            <div>
+                                <span class="px-1 py-0.5 ${statusColor} text-xs rounded-full">${arg.event.extendedProps.status}</span>
+                                <button class="view-meeting-btn text-blue-500 hover:text-blue-600 mr-1" data-meeting-id="${eventId}">
+                                    <i data-feather="eye" class="w-3 h-3"></i>
+                                </button>
+                                <button class="delete-meeting-btn text-red-500 hover:text-red-600" data-meeting-id="${eventId}">
+                                    <i data-feather="trash-2" class="w-3 h-3"></i>
+                                </button>
+                            </div>
+                        </div>`
+                };
+            }
+        });
+        calendar.render();
+
+        // Refresh the meetings table
+        function refreshMeetingsSection(view = 'table') {
+            const tableView = document.getElementById('tableView');
+            const calendarView = document.getElementById('calendar');
+            const toggleTableBtn = document.getElementById('toggleTableView');
+            const toggleCalendarBtn = document.getElementById('toggleCalendarView');
+
+            if (view === 'table') {
+                tableView.style.display = 'block';
+                calendarView.style.display = 'none';
+                toggleTableBtn.classList.add('bg-blue-500', 'text-white');
+                toggleTableBtn.classList.remove('bg-gray-200', 'text-gray-800');
+                toggleCalendarBtn.classList.add('bg-gray-200', 'text-gray-800');
+                toggleCalendarBtn.classList.remove('bg-blue-500', 'text-white');
+
+                const tableBody = document.getElementById('meetingsTableBody');
+                const allInstances = Object.entries(mockMeetings).flatMap(([id, meeting]) => {
+                    return getMeetingInstances(id, meeting).map(instance => ({
+                        ...meeting,
+                        id: instance.id,
+                        datetime: instance.instanceDate,
+                        originalId: instance.originalId
+                    }));
+                });
+                tableBody.innerHTML = allInstances.map(meeting => `
+                    <tr class="border-b border-gray-200 hover:bg-gray-50 transition-colors" data-meeting-id="${meeting.id}" data-original-id="${meeting.originalId}">
+                        <td class="py-3 px-4 text-sm text-gray-800">${meeting.title}</td>
+                        <td class="py-3 px-4 text-sm text-gray-600">${new Date(meeting.datetime).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                        <td class="py-3 px-4 text-sm text-gray-600">You + ${meeting.members.length - 1} others</td>
+                        <td class="py-3 px-4"><span class="px-2 py-1 text-xs rounded-full ${meeting.status === 'Joined' ? 'bg-green-50 text-green-500' : meeting.status === 'Ongoing' ? 'bg-green-50 text-green-500' : 'bg-blue-50 text-blue-500'}">${meeting.status}</span></td>
+                        <td class="py-3 px-4 flex space-x-2">
+                            <button class="view-meeting-btn text-blue-500 hover:text-blue-600" data-meeting-id="${meeting.id}">
+                                <i data-feather="eye" class="w-4 h-4"></i>
+                            </button>
+                            <button class="delete-meeting-btn text-red-500 hover:text-red-600" data-meeting-id="${meeting.id}">
+                                <i data-feather="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+                feather.replace();
+            } else {
+                tableView.style.display = 'none';
+                calendarView.style.display = 'block';
+                toggleTableBtn.classList.add('bg-gray-200', 'text-gray-800');
+                toggleTableBtn.classList.remove('bg-blue-500', 'text-white');
+                toggleCalendarBtn.classList.add('bg-blue-500', 'text-white');
+                toggleCalendarBtn.classList.remove('bg-gray-200', 'text-gray-800');
+                calendar.getEvents().forEach(event => event.remove());
+                const events = Object.entries(mockMeetings).flatMap(([id, m]) => {
+                    const rruleData = getRRule(m);
+                    return [{
+                        id: id,
+                        title: m.title,
+                        start: m.datetime,
+                        end: new Date(new Date(m.datetime).getTime() + parseInt(m.duration)).toISOString().slice(0, 16),
+                        rrule: rruleData ? rruleData.rrule : null,
+                        exdate: rruleData ? rruleData.exdate : [],
+                        extendedProps: {
+                            status: m.status,
+                            focalPoint: m.focalPoint,
+                            members: m.members,
+                            notes: m.notes,
+                            originalId: id
+                        }
+                    }];
+                });
+                calendar.addEventSource(events);
+                calendar.render();
+                feather.replace();
+            }
+        }
+
+        // Open modal
+        function openModal(meetingId) {
+            const [originalId, instanceDate] = meetingId.split('-').length > 1 ? [meetingId.split('-')[0], meetingId.split('-').slice(1).join('-')] : [meetingId, null];
+            currentMeetingId = meetingId;
+            currentInstanceDate = instanceDate;
+            const meetingData = mockMeetings[originalId];
+            if (!meetingData) return;
+            titleInput.value = meetingData.title;
+            dateTimeInput.value = instanceDate || meetingData.datetime;
+            focalPointSelect.value = meetingData.focalPoint;
+            selectedChips.innerHTML = meetingData.members.map(memberId => {
+                const member = mockMembers[memberId];
+                return member ? `
+                    <div class="flex items-center bg-gray-100 rounded px-1.5 sm:px-2 py-0.5 text-2xs sm:text-xs">
+                        <img src="${member.avatar}" alt="${member.name}" class="w-4 h-4 sm:w-5 sm:h-5 rounded-full mr-1">
+                        <span>${member.name}</span>
+                    </div>
+                ` : '';
+            }).join('');
+            notesTextarea.value = meetingData.notes || '';
+            document.getElementById('modalTitle').textContent = `View: ${meetingData.title}`;
+            modal.style.display = 'flex';
+            setTimeout(() => modal.classList.add('show'), 10);
+        }
+
+        // Close modal
+        function closeModal() {
+            modal.classList.remove('show');
+            setTimeout(() => {
+                modal.style.display = 'none';
+                currentMeetingId = null;
+                currentInstanceDate = null;
+            }, 300);
+        }
+
+        // Join meeting
+        document.getElementById('joinMeetingBtn').addEventListener('click', () => {
+            if (currentMeetingId) {
+                const originalId = currentMeetingId.split('-')[0];
+                mockMeetings[originalId].status = 'Joined';
+                Toastify({ text: 'Joined meeting successfully!', style: { background: '#10b981' } }).showToast();
+                closeModal();
+                refreshMeetingsSection(document.getElementById('tableView').style.display === 'block' ? 'table' : 'calendar');
+            }
+        });
+
+        // Delete meeting
+        function deleteMeeting(meetingId) {
+            const [originalId, instanceDate] = meetingId.split('-').length > 1 ? [meetingId.split('-')[0], meetingId.split('-').slice(1).join('-')] : [meetingId, null];
+            const meeting = mockMeetings[originalId];
+            if (meeting && meeting.recurrence) {
+                const choice = confirm('Delete this recurring meeting?\n"OK" for this event only, "Cancel" for all events in the series.');
+                if (choice) {
+                    // Delete this instance only (add to exdates)
+                    if (instanceDate) {
+                        const instanceDateStr = instanceDate.slice(0, 10);
+                        if (!meeting.recurrence.exdates) {
+                            meeting.recurrence.exdates = [];
+                        }
+                        meeting.recurrence.exdates.push(instanceDateStr);
+                        Toastify({ text: 'Single meeting instance deleted!', style: { background: '#10b981' } }).showToast();
+                    }
+                } else {
+                    // Delete entire series
+                    delete mockMeetings[originalId];
+                    Toastify({ text: 'Recurring meeting series deleted!', style: { background: '#10b981' } }).showToast();
+                }
+            } else {
+                if (confirm('Delete this meeting?')) {
+                    delete mockMeetings[originalId];
+                    Toastify({ text: 'Meeting deleted!', style: { background: '#10b981' } }).showToast();
+                }
+            }
+            closeModal();
+            refreshMeetingsSection(document.getElementById('tableView').style.display === 'block' ? 'table' : 'calendar');
+        }
+
+        // Delegated events
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('.view-meeting-btn')) {
+                const id = e.target.closest('.view-meeting-btn').dataset.meetingId || e.target.closest('tr').dataset.meetingId;
+                openModal(id);
+            }
+            if (e.target.closest('.delete-meeting-btn')) {
+                const id = e.target.closest('.delete-meeting-btn').dataset.meetingId || e.target.closest('tr').dataset.meetingId;
+                deleteMeeting(id);
+            }
+            if (e.target.closest('#deleteMeetingBtn')) {
+                deleteMeeting(currentMeetingId);
+            }
+            if (e.target.closest('#closeModal') || e.target.closest('#cancelModal')) {
+                closeModal();
+            }
+        });
+
+        // Toggle views
+        document.getElementById('toggleTableView').addEventListener('click', () => refreshMeetingsSection('table'));
+        document.getElementById('toggleCalendarView').addEventListener('click', () => refreshMeetingsSection('calendar'));
+
+        // Escape key to close modal
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal.style.display === 'flex') closeModal();
+        });
+
+        // Initialize table view
+        refreshMeetingsSection('table');
+    </script>
+</body>
+</html>

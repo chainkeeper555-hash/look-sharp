@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Actions Tracker - monday.com Style</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
+    <link rel="stylesheet" href="/styles.css">
+    <style>
+        /* monday.com-inspired styling with compact cards */
+        .monday-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+            border: 1px solid #e9ecef;
+            border-radius: 6px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+            padding: 8px;
+            transition: all 0.2s ease;
+            cursor: move;
+        }
+        .monday-card:hover {
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15);
+            transform: translateY(-1px);
+        }
+        .monday-card.dragging {
+            opacity: 0.5;
+            transform: scale(0.98);
+        }
+        .monday-status {
+            padding: 3px 8px;
+            border-radius: 16px;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            line-height: 1.2;
+        }
+        .monday-status.in-progress { background: #fef3c7; color: #d97706; }
+        .monday-status.overdue { background: #fee2e2; color: #dc2626; }
+        .monday-status.completed { background: #d1fae5; color: #059669; }
+        .monday-priority {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 6px;
+        }
+        .monday-priority.high { background: #ef4444; }
+        .monday-priority.medium { background: #f59e0b; }
+        .monday-priority.low { background: #10b981; }
+        .avatar {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            object-fit: cover;
+            margin-right: 6px;
+        }
+        .kanban-column {
+            background: #f1f5f9;
+            border-radius: 6px;
+            padding: 8px;
+            min-height: 150px;
+            width: 100%;
+            transition: background 0.2s ease;
+        }
+        .kanban-column.drop-hover {
+            background: #e2e8f0;
+        }
+        .kanban-cards {
+            display: grid;
+            grid-template-columns: repeat(1, minmax(0, 1fr));
+            gap: 3px;
+        }
+        @media (min-width: 768px) {
+            .kanban-cards {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        @media (min-width: 1024px) {
+            .kanban-cards {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+        @media (min-width: 1280px) {
+            .kanban-cards {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+        }
+        @media (max-width: 768px) {
+            .kanban-column {
+                min-height: 120px;
+            }
+            #kanbanView {
+                flex-direction: column;
+                gap: 12px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="actionsSection" class="section p-4">
+        <!-- Actions Tracker - monday.com Style -->
+        <div id="actionsTracker" class="bg-white rounded-xl shadow-md p-6 animate-card">
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <h2 class="text-xl font-bold text-gray-800">Action Items</h2>
+                    <p class="text-gray-600 mt-1 text-sm">Track progress, assign tasks, and stay on top of deadlines.</p>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <button id="toggleGridView" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-1.5 px-3 rounded-lg transition-all duration-200 text-sm">Grid View</button>
+                    <button id="toggleKanbanView" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-1.5 px-3 rounded-lg transition-all duration-200 text-sm">Kanban View</button>
+                    <button id="openNewActionModal" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-1.5 px-3 rounded-lg flex items-center shadow-md transition-all duration-200 text-sm">
+                        <i data-feather="plus" class="w-4 h-4 mr-1"></i>
+                        New Action
+                    </button>
+                </div>
+            </div>
+
+            <!-- Filters and Search -->
+            <div class="flex flex-wrap items-center justify-between mb-4 gap-4">
+                <div class="flex items-center space-x-2">
+                    <span class="text-sm font-medium text-gray-700">Filter by:</span>
+                    <select id="statusFilter" class="border border-gray-300 rounded-md px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">All Statuses</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Overdue">Overdue</option>
+                        <option value="Completed">Completed</option>
+                    </select>
+                    <select id="priorityFilter" class="border border-gray-300 rounded-md px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">All Priorities</option>
+                        <option value="high">High</option>
+                        <option value="medium">Medium</option>
+                        <option value="low">Low</option>
+                    </select>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <input type="text" id="searchInput" placeholder="Search actions or assignees..." class="border border-gray-300 rounded-md px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <button id="clearFilters" class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-3 py-1.5 rounded-md text-sm">Clear</button>
+                </div>
+            </div>
+
+            <!-- Grid View -->
+            <div id="gridView" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                <!-- Cards will be populated here -->
+            </div>
+
+            <!-- Kanban View -->
+            <div id="kanbanView" class="hidden flex flex-wrap gap-3">
+                <div class="kanban-column" data-status="In Progress">
+                    <h3 class="text-sm font-semibold text-gray-800 mb-2">In Progress</h3>
+                    <div class="kanban-cards"></div>
+                </div>
+                <div class="kanban-column" data-status="Overdue">
+                    <h3 class="text-sm font-semibold text-gray-800 mb-2">Overdue</h3>
+                    <div class="kanban-cards"></div>
+                </div>
+                <div class="kanban-column" data-status="Completed">
+                    <h3 class="text-sm font-semibold text-gray-800 mb-2">Completed</h3>
+                    <div class="kanban-cards"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- New/Edit Action Modal -->
+        <div id="actionModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999] transition-opacity duration-300" style="display: none;">
+            <div class="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 p-4 transform transition-all duration-300 scale-100">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-bold text-gray-800" id="modalTitle">New Action Item</h3>
+                    <button id="closeModal" class="text-gray-500 hover:text-gray-700 text-xl font-bold">&times;</button>
+                </div>
+                <form id="actionForm">
+                    <div class="mb-3">
+                        <label class="block text-sm font-medium text-gray-700 mb-1" for="actionTask">Task Description</label>
+                        <textarea id="actionTask" rows="2" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none" placeholder="Enter detailed task description..." required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="block text-sm font-medium text-gray-700 mb-1" for="assignedTo">Assigned To</label>
+                        <div class="flex items-center">
+                            <img id="assigneeAvatar" src="" alt="Assignee Avatar" class="avatar mr-2 hidden">
+                            <select id="assignedTo" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                <option value="">Select assignee</option>
+                                <option value="john-doe">John Doe (Senior Developer)</option>
+                                <option value="jane-smith">Jane Smith (QA Lead)</option>
+                                <option value="bob-lee">Bob Lee (Marketing Manager)</option>
+                                <option value="alice-johnson">Alice Johnson (Product Manager)</option>
+                                <option value="charlie-brown">Charlie Brown (Designer)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1" for="priority">Priority</label>
+                            <select id="priority" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                <option value="">Select priority</option>
+                                <option value="high">High</option>
+                                <option value="medium">Medium</option>
+                                <option value="low">Low</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1" for="dueDate">Due Date</label>
+                            <input type="date" id="dueDate" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="block text-sm font-medium text-gray-700 mb-1" for="actionStatus">Status</label>
+                        <select id="actionStatus" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Overdue">Overdue</option>
+                            <option value="Completed">Completed</option>
+                        </select>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-1" for="actionNotes">Notes</label>
+                        <textarea id="actionNotes" rows="2" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none" placeholder="Additional notes or context..."></textarea>
+                    </div>
+                    <div class="flex justify-end space-x-2 pt-3 border-t">
+                        <button type="button" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-1.5 px-4 rounded-lg transition-colors duration-200 text-sm" id="cancelModal">Cancel</button>
+                        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-1.5 px-4 rounded-lg transition-colors duration-200 text-sm" id="saveModal">Save Action</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Feather icons
+        feather.replace();
+
+        // Modal and form elements
+        const modal = document.getElementById('actionModal');
+        const form = document.getElementById('actionForm');
+        const taskInput = document.getElementById('actionTask');
+        const assignedToSelect = document.getElementById('assignedTo');
+        const prioritySelect = document.getElementById('priority');
+        const dueDateInput = document.getElementById('dueDate');
+        const statusSelect = document.getElementById('actionStatus');
+        const notesTextarea = document.getElementById('actionNotes');
+        const assigneeAvatar = document.getElementById('assigneeAvatar');
+        const gridView = document.getElementById('gridView');
+        const kanbanView = document.getElementById('kanbanView');
+        const toggleGridViewBtn = document.getElementById('toggleGridView');
+        const toggleKanbanViewBtn = document.getElementById('toggleKanbanView');
+        const statusFilter = document.getElementById('statusFilter');
+        const priorityFilter = document.getElementById('priorityFilter');
+        const searchInput = document.getElementById('searchInput');
+        const clearFilters = document.getElementById('clearFilters');
+        let isEditMode = false;
+        let currentActionId = null;
+
+        // Mock action data with priority
+        const mockActions = {
+            1: { 
+                id: 1,
+                task: 'Update API Documentation with new endpoints',
+                assignedTo: 'john-doe', 
+                priority: 'high',
+                dueDate: '2025-10-10', 
+                status: 'In Progress', 
+                notes: 'Include examples for authentication and error handling. Reference the existing docs structure.',
+                createdAt: '2025-10-01'
+            },
+            2: { 
+                id: 2,
+                task: 'Code review for feature branch #123',
+                assignedTo: 'jane-smith', 
+                priority: 'medium',
+                dueDate: '2025-10-05', 
+                status: 'Overdue', 
+                notes: 'Focus on security vulnerabilities and performance optimizations. Test edge cases.',
+                createdAt: '2025-10-02'
+            },
+            3: { 
+                id: 3,
+                task: 'Prepare Q4 marketing strategy presentation',
+                assignedTo: 'bob-lee', 
+                priority: 'low',
+                dueDate: '2025-10-15', 
+                status: 'Completed', 
+                notes: 'Include competitor analysis and KPI projections. Use the standard template.',
+                createdAt: '2025-10-03'
+            }
+        };
+
+        // Mock member data (aligned with meetings section)
+        const mockMembers = {
+            'john-doe': { 
+                name: 'John Doe', 
+                role: 'Senior Developer', 
+                avatar: 'http://static.photos/people/200x200/1' 
+            },
+            'jane-smith': { 
+                name: 'Jane Smith', 
+                role: 'QA Lead', 
+                avatar: 'http://static.photos/people/200x200/2' 
+            },
+            'bob-lee': { 
+                name: 'Bob Lee', 
+                role: 'Marketing Manager', 
+                avatar: 'http://static.photos/people/200x200/3' 
+            },
+            'alice-johnson': { 
+                name: 'Alice Johnson', 
+                role: 'Product Manager', 
+                avatar: 'http://static.photos/people/200x200/4' 
+            },
+            'charlie-brown': { 
+                name: 'Charlie Brown', 
+                role: 'Designer', 
+                avatar: 'http://static.photos/people/200x200/5' 
+            }
+        };
+
+        // Update assignee avatar in modal
+        function updateAssigneeAvatar() {
+            const selectedAssignee = assignedToSelect.value;
+            if (selectedAssignee && mockMembers[selectedAssignee]) {
+                assigneeAvatar.src = mockMembers[selectedAssignee].avatar;
+                assigneeAvatar.classList.remove('hidden');
+            } else {
+                assigneeAvatar.classList.add('hidden');
+            }
+        }
+
+        // Filter and search actions
+        function getFilteredActions() {
+            const searchTerm = searchInput.value.toLowerCase();
+            const statusFilterValue = statusFilter.value;
+            const priorityFilterValue = priorityFilter.value;
+
+            return Object.values(mockActions).filter(action => {
+                const member = mockMembers[action.assignedTo] || {};
+                const matchesSearch = action.task.toLowerCase().includes(searchTerm) ||
+                                     member.name?.toLowerCase().includes(searchTerm) ||
+                                     member.role?.toLowerCase().includes(searchTerm);
+                const matchesStatus = !statusFilterValue || action.status === statusFilterValue;
+                const matchesPriority = !priorityFilterValue || action.priority === priorityFilterValue;
+                return matchesSearch && matchesStatus && matchesPriority;
+            });
+        }
+
+        // Render action card
+        function renderActionCard(action) {
+            const member = mockMembers[action.assignedTo] || { name: 'Unknown', role: '', avatar: '' };
+            const isOverdue = new Date(action.dueDate) < new Date('2025-10-16') && action.status !== 'Completed';
+            const statusClass = isOverdue ? 'overdue' : action.status.toLowerCase().replace(' ', '-');
+            return `
+                <div class="monday-card" data-action-id="${action.id}" draggable="true">
+                    <div class="flex items-start justify-between mb-2">
+                        <span class="monday-priority ${action.priority}"></span>
+                        <span class="monday-status ${statusClass}">${action.status}</span>
+                    </div>
+                    <h3 class="font-semibold text-gray-800 text-xs leading-tight mb-1.5">${action.task}</h3>
+                    <div class="flex items-center justify-between text-xs text-gray-500 mb-2">
+                        <div class="flex items-center">
+                            <img src="${member.avatar}" alt="${member.name}" class="avatar">
+                            <div>
+                                <span class="font-medium text-gray-700 text-xs">${member.name}</span>
+                                <p class="text-[10px] text-gray-500">${member.role}</p>
+                            </div>
+                        </div>
+                        <span class="text-[10px]">📅 ${action.dueDate}</span>
+                    </div>
+                    ${action.notes ? `<p class="text-[10px] text-gray-600 mb-2 leading-tight">${action.notes.substring(0, 80)}${action.notes.length > 80 ? '...' : ''}</p>` : ''}
+                    <div class="flex items-center justify-end space-x-1 pt-1.5 border-t border-gray-200">
+                        <button class="edit-action-btn text-blue-500 hover:text-blue-600 p-0.5 rounded" data-action-id="${action.id}">
+                            <i data-feather="edit" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button class="delete-action-btn text-red-500 hover:text-red-600 p-0.5 rounded" data-action-id="${action.id}">
+                            <i data-feather="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Refresh actions view (grid or kanban)
+        function refreshActionsView(view = 'grid') {
+            const filteredActions = getFilteredActions();
+            if (view === 'grid') {
+                gridView.classList.remove('hidden');
+                kanbanView.classList.add('hidden');
+                toggleGridViewBtn.classList.add('bg-blue-600', 'text-white');
+                toggleGridViewBtn.classList.remove('bg-gray-200', 'text-gray-800');
+                toggleKanbanViewBtn.classList.add('bg-gray-200', 'text-gray-800');
+                toggleKanbanViewBtn.classList.remove('bg-blue-600', 'text-white');
+                gridView.innerHTML = filteredActions.map(action => renderActionCard(action)).join('');
+                if (filteredActions.length === 0) {
+                    gridView.innerHTML = `
+                        <div class="col-span-full flex flex-col items-center justify-center py-8 text-center">
+                            <i data-feather="check-circle" class="w-12 h-12 text-gray-300 mb-3"></i>
+                            <h3 class="text-base font-semibold text-gray-900 mb-1">No actions found</h3>
+                            <p class="text-gray-500 text-sm">Try adjusting your filters or add a new action item.</p>
+                        </div>
+                    `;
+                }
+            } else {
+                gridView.classList.add('hidden');
+                kanbanView.classList.remove('hidden');
+                toggleGridViewBtn.classList.add('bg-gray-200', 'text-gray-800');
+                toggleGridViewBtn.classList.remove('bg-blue-600', 'text-white');
+                toggleKanbanViewBtn.classList.add('bg-blue-600', 'text-white');
+                toggleKanbanViewBtn.classList.remove('bg-gray-200', 'text-gray-800');
+                const columns = {
+                    'In Progress': [],
+                    'Overdue': [],
+                    'Completed': []
+                };
+                filteredActions.forEach(action => {
+                    const isOverdue = new Date(action.dueDate) < new Date('2025-10-16') && action.status !== 'Completed';
+                    const status = isOverdue ? 'Overdue' : action.status;
+                    columns[status].push(action);
+                });
+                document.querySelectorAll('.kanban-column').forEach(column => {
+                    const status = column.dataset.status;
+                    const cardsContainer = column.querySelector('.kanban-cards');
+                    cardsContainer.innerHTML = columns[status].map(action => renderActionCard(action)).join('');
+                    if (columns[status].length === 0) {
+                        cardsContainer.innerHTML = `<p class="text-gray-500 text-xs text-center">No actions</p>`;
+                    }
+                });
+            }
+            feather.replace();
+            setupDragAndDrop();
+        }
+
+        // Setup drag-and-drop
+        function setupDragAndDrop() {
+            const cards = document.querySelectorAll('.monday-card');
+            const columns = document.querySelectorAll('.kanban-column');
+
+            cards.forEach(card => {
+                card.addEventListener('dragstart', (e) => {
+                    card.classList.add('dragging');
+                    e.dataTransfer.setData('text/plain', card.dataset.actionId);
+                });
+                card.addEventListener('dragend', () => {
+                    card.classList.remove('dragging');
+                });
+            });
+
+            columns.forEach(column => {
+                column.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    column.classList.add('drop-hover');
+                });
+                column.addEventListener('dragleave', () => {
+                    column.classList.remove('drop-hover');
+                });
+                column.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    column.classList.remove('drop-hover');
+                    const actionId = e.dataTransfer.getData('text/plain');
+                    const action = mockActions[actionId];
+                    if (action) {
+                        const newStatus = column.dataset.status;
+                        action.status = newStatus;
+                        Toastify({ text: `Action moved to ${newStatus}`, style: { background: '#10b981' } }).showToast();
+                        refreshActionsView('kanban');
+                    }
+                });
+            });
+        }
+
+        // Open modal
+        function openModal(editData = null) {
+            isEditMode = !!editData;
+            currentActionId = editData ? editData.id : null;
+            document.getElementById('modalTitle').textContent = isEditMode ? 'Edit Action Item' : 'New Action Item';
+            form.reset();
+            if (isEditMode) {
+                taskInput.value = editData.task;
+                assignedToSelect.value = editData.assignedTo;
+                prioritySelect.value = editData.priority;
+                dueDateInput.value = editData.dueDate;
+                statusSelect.value = editData.status;
+                notesTextarea.value = editData.notes || '';
+            } else {
+                prioritySelect.value = 'medium';
+                statusSelect.value = 'In Progress';
+                dueDateInput.value = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+                assignedToSelect.value = '';
+            }
+            updateAssigneeAvatar();
+            modal.style.display = 'flex';
+            setTimeout(() => modal.classList.add('show'), 10);
+        }
+
+        // Close modal
+        function closeModal() {
+            modal.classList.remove('show');
+            setTimeout(() => modal.style.display = 'none', 300);
+            isEditMode = false;
+            currentActionId = null;
+        }
+
+        // Submit form
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const formData = {
+                id: currentActionId || Date.now(),
+                task: taskInput.value,
+                assignedTo: assignedToSelect.value,
+                priority: prioritySelect.value,
+                dueDate: dueDateInput.value,
+                status: statusSelect.value,
+                notes: notesTextarea.value,
+                createdAt: currentActionId ? mockActions[currentActionId]?.createdAt : new Date().toISOString().split('T')[0]
+            };
+            if (!formData.task || !formData.assignedTo || !formData.priority || !formData.dueDate || !formData.status) {
+                Toastify({ text: 'Please fill all required fields', style: { background: '#ef4444' } }).showToast();
+                return;
+            }
+            if (isEditMode) {
+                mockActions[currentActionId] = formData;
+            } else {
+                mockActions[formData.id] = formData;
+            }
+            Toastify({ text: isEditMode ? 'Action updated successfully!' : 'Action created successfully!', style: { background: '#10b981' } }).showToast();
+            closeModal();
+            refreshActionsView(gridView.classList.contains('hidden') ? 'kanban' : 'grid');
+        });
+
+        // Update avatar when assignee changes
+        assignedToSelect.addEventListener('change', updateAssigneeAvatar);
+
+        // Filter and search listeners
+        statusFilter.addEventListener('change', () => refreshActionsView(gridView.classList.contains('hidden') ? 'kanban' : 'grid'));
+        priorityFilter.addEventListener('change', () => refreshActionsView(gridView.classList.contains('hidden') ? 'kanban' : 'grid'));
+        searchInput.addEventListener('input', () => refreshActionsView(gridView.classList.contains('hidden') ? 'kanban' : 'grid'));
+        clearFilters.addEventListener('click', () => {
+            statusFilter.value = '';
+            priorityFilter.value = '';
+            searchInput.value = '';
+            refreshActionsView(gridView.classList.contains('hidden') ? 'kanban' : 'grid');
+        });
+
+        // Toggle view listeners
+        toggleGridViewBtn.addEventListener('click', () => refreshActionsView('grid'));
+        toggleKanbanViewBtn.addEventListener('click', () => refreshActionsView('kanban'));
+
+        // Delegated events for actions
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('#openNewActionModal')) {
+                openModal();
+            }
+            if (e.target.closest('.edit-action-btn')) {
+                const card = e.target.closest('.monday-card');
+                const actionId = card ? card.dataset.actionId : null;
+                if (actionId && mockActions[actionId]) {
+                    openModal(mockActions[actionId]);
+                }
+            }
+            if (e.target.closest('.delete-action-btn')) {
+                const card = e.target.closest('.monday-card');
+                const actionId = card ? card.dataset.actionId : null;
+                if (actionId && confirm('Delete this action item?')) {
+                    delete mockActions[actionId];
+                    Toastify({ text: 'Action deleted successfully!', style: { background: '#10b981' } }).showToast();
+                    refreshActionsView(gridView.classList.contains('hidden') ? 'kanban' : 'grid');
+                }
+            }
+            if (e.target.closest('#closeModal') || e.target.closest('#cancelModal')) {
+                closeModal();
+            }
+        });
+
+        // Escape key to close modal
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal.style.display === 'flex') closeModal();
+        });
+
+        // Initialize
+        refreshActionsView('grid');
+    </script>
+</body>
+</html>
